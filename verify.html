@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIWA-SIG 結果確認 | Yoshida EdTech Works</title>
+<style>
+:root{--ink:#2B2926;--cream:#EFEAE0;--cal:#2E8B76;--mango:#E08A34;--hib:#D9637A;--banana:#E0B23A;--rule:rgba(43,41,38,.25)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:"Zen Kaku Gothic New","Yu Gothic","Hiragino Kaku Gothic ProN",sans-serif;line-height:1.7;font-size:16px}
+h1,h2,.mark{font-family:"Shippori Mincho","Yu Mincho","Hiragino Mincho ProN",serif;font-weight:700}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:14px 20px;border-bottom:1px solid var(--rule);font-size:14px}
+main{max-width:760px;margin:0 auto;padding:24px 20px 40px}
+h1{font-size:24px;margin:0 0 4px}
+p{margin:0 0 16px}
+label{display:block;font-weight:700;margin-bottom:6px}
+textarea{width:100%;min-height:240px;padding:12px;border:1px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink);font:13px/1.5 ui-monospace,Menlo,Consolas,"Courier New",monospace;resize:vertical}
+.btns{display:flex;gap:10px;margin:12px 0 24px}
+button{font:inherit;font-weight:700;padding:10px 22px;border-radius:4px;border:2px solid var(--cal);cursor:pointer}
+#go{background:var(--cal);color:#fff}
+#clr{background:transparent;color:var(--ink);border-color:var(--ink)}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--mango);outline-offset:2px}
+#out{border-left:8px solid var(--rule);padding:4px 0 4px 16px;min-height:1px}
+#out.ok{border-color:var(--cal)}#out.part{border-color:var(--banana)}#out.ng{border-color:var(--hib)}#out.info{border-color:var(--rule)}
+h2{font-size:22px;margin:0 0 6px}
+.mark{display:inline-block;min-width:1.6em}
+.meta{font-size:14px;margin:0 0 12px;word-break:break-all}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid var(--rule);padding:6px 8px;text-align:left;vertical-align:top}
+td{font-family:ui-monospace,Menlo,Consolas,"Courier New",monospace;white-space:pre-wrap;word-break:break-all}
+footer{max-width:760px;margin:0 auto;padding:0 20px 28px;font-size:13px}
+</style>
+</head>
+<body>
+<header><span>Yoshida EdTech Works ／ LIWA-SIG 結果確認</span></header>
+<main>
+<h1>診断結果テキストの確認</h1>
+<p>PRAから受け取った管理者用テキストを、変更せず全文そのまま貼り付けてください。</p>
+<label for="in">管理者用テキスト</label>
+<textarea id="in" spellcheck="false" autocomplete="off"></textarea>
+<div class="btns"><button id="go" type="button">確認する</button><button id="clr" type="button">クリア</button></div>
+<div id="out" role="status" aria-live="polite"></div>
+</main>
+<footer>この確認は改変の抑止・確認の目安です。暗号学的な改ざん防止ではありません。貼り付けた内容は送信も保存もされません。</footer>
+<script>
+/*! LIWA-SIG v1 — Yoshida EdTech Works 共通モジュール
+ *
+ * 用途: 管理者用テキストの「改変の抑止・確認の目安」となる署名の生成と検証。
+ * 注意: 暗号学的な改ざん防止ではありません（ソルトとアルゴリズムはHTML内にあります）。
+ *
+ * 使い方:
+ *   各アプリ（単一HTML）では、このファイルの内容を <script> 内にそのまま貼り込む。
+ *   verify.html でも同じ内容を貼り込む。外部読み込み・外部通信・保存は一切しない。
+ *
+ *   var text = LiwaSig.buildAdminText(session);   // 管理者用テキスト全文
+ *   var r    = LiwaSig.verify(pastedText);        // 検証（verify.html 用）
+ *
+ * 仕様: LIWA-SIG v1 署名仕様書（Phase 1）
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) { module.exports = factory(); }
+  else { root.LiwaSig = factory(); }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var VERSION = 'v1';
+  var SALT = 'YOSHIDA_EDTECH_SALT_2026';
+  var MAX_FIELD = 40;
+  var NOTE = '※本テキストの数値・文字を改変すると署名の確認で不一致になります（改変の抑止・確認の目安であり、暗号学的な改ざん防止ではありません）。';
+  var RULE = '========================================';
+
+  var RE_UINT = /^(0|[1-9][0-9]*)$/;
+  var RE_APPID = /^[a-z0-9-]+$/;
+  var RE_APPVER = /^[0-9A-Za-z._-]+$/;
+  var RE_SID = /^[0-9A-Za-z_-]+$/;
+  var RE_TS = /^[0-9]{12}[+-][0-9]{4}$/;
+  var RE_DUR = /^[0-9]+\.[0-9]$/;
+  var RE_SPD = /^[0-9]+\.[0-9]{2}$/;
+  var RE_RES = /^[0-9A-Za-z._-]*$/;
+  var RE_SIG = /^\[LIWA-SIG: ([0-9A-F]{8})\]$/;
+
+  /* ---------- アプリ登録表（部名・判定ラベル規則） ---------- */
+  var registry = {
+    'shiji-rikai-test': {
+      title: '指示理解・実行力診断テスト',
+      parts: [
+        { label: '第1部 現場語彙・聞き取り', max: 5 },
+        { label: '第2部 連続指示の保持', max: 5 },
+        { label: '第3部 時間・条件・優先順位', max: 5 },
+        { label: '第4部 別作業を挟んだ後の記憶', max: 5 }
+      ],
+      // TODO: アプリ本体の判定ラベル規則に合わせて差し替えること（仮置き）
+      judge: function (score, max) { return '判定ラベル未設定'; }
+    },
+    'time-triage-check': {
+      title: '時間配分・イレギュラー対応チェック',
+      parts: [
+        { label: 'A. 残り時間・逆算計算', max: 2 },
+        { label: 'B. 並行作業・スキマ活用', max: 2 },
+        { label: 'C. 突発遅延・時間再配分', max: 3 },
+        { label: 'D. 緊急時の優先順位', max: 3 }
+      ],
+      judge: function (score, max) {
+        var r = max > 0 ? (score / max) * 100 : 0;
+        if (r >= 90) return 'S判定（即戦力・リーダー候補）';
+        if (r >= 70) return 'A判定（現場合格水準）';
+        if (r >= 50) return 'B判定（要指導・フォロー必要）';
+        return 'C判定（再訓練推奨）';
+      }
+    }
+  };
+
+  /* ---------- ハッシュ（32bit FNV-1a / UTF-8 / 8桁大文字16進） ---------- */
+  function hash(str) {
+    var bytes = new TextEncoder().encode(str);
+    var h = 0x811c9dc5;
+    for (var i = 0; i < bytes.length; i++) {
+      h ^= bytes[i];
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return ('00000000' + h.toString(16).toUpperCase()).slice(-8);
+  }
+
+  function sign(line) {
+    return '[LIWA-SIG: ' + hash(line + '|' + SALT) + ']';
+  }
+
+  /* ---------- 整形 ---------- */
+  function sanitizeField(s) {
+    s = String(s == null ? '' : s).normalize('NFC');
+    s = s.replace(/[\u0000-\u001F\u007F-\u009F|]/g, '');
+    s = s.replace(/\s+/g, ' ').trim();
+    s = Array.from(s).slice(0, MAX_FIELD).join('').trim();
+    return s === '' ? '-' : s;
+  }
+
+  function pad(n, w) {
+    var s = String(n);
+    while (s.length < w) s = '0' + s;
+    return s;
+  }
+
+  function formatTimestamp(d) {
+    var off = -d.getTimezoneOffset();
+    var sign = off >= 0 ? '+' : '-';
+    off = Math.abs(off);
+    return pad(d.getFullYear(), 4) + pad(d.getMonth() + 1, 2) + pad(d.getDate(), 2) +
+      pad(d.getHours(), 2) + pad(d.getMinutes(), 2) +
+      sign + pad(Math.floor(off / 60), 2) + pad(off % 60, 2);
+  }
+
+  function fixed(n, k, name) {
+    var v = typeof n === 'string' ? parseFloat(n) : Number(n);
+    if (!isFinite(v) || v < 0) throw new Error(name + ' が不正です');
+    return v.toFixed(k);
+  }
+
+  function uint(n, name) {
+    var v = Number(n);
+    if (!isFinite(v) || v < 0 || Math.floor(v) !== v) throw new Error(name + ' が不正です');
+    return String(v);
+  }
+
+  /* ---------- LIWA-DATA 行の生成 ---------- */
+  function buildDataLine(s) {
+    if (s.mode !== 'practice' && s.mode !== 'production') throw new Error('mode が不正です');
+    if (!RE_APPID.test(String(s.appId))) throw new Error('appId が不正です');
+    if (!RE_APPVER.test(String(s.appVersion))) throw new Error('appVersion が不正です');
+    if (!RE_SID.test(String(s.sessionId))) throw new Error('sessionId が不正です');
+    if (!RE_TS.test(String(s.timestamp))) throw new Error('timestamp が不正です');
+    var reserved = String(s.reserved == null ? '' : s.reserved);
+    if (!RE_RES.test(reserved)) throw new Error('reserved が不正です');
+
+    var parts = s.partScores;
+    if (!Array.isArray(parts) || !parts.length) throw new Error('partScores が不正です');
+    var total = 0;
+    var partStr = parts.map(function (p) { var v = uint(p, 'partScores'); total += Number(v); return v; }).join(',');
+    if (s.totalScore !== undefined && Number(s.totalScore) !== total) throw new Error('totalScore が部別得点の合計と一致しません');
+
+    var qs = s.questions;
+    if (!Array.isArray(qs) || !qs.length) throw new Error('questions が不正です');
+    var qStr = qs.map(function (q) {
+      return [
+        uint(q.qIndex, 'qIndex'),
+        uint(q.part, 'part'),
+        fixed(q.durationSec, 1, 'durationSec'),
+        uint(q.changeCount, 'changeCount'),
+        uint(q.audioPlayCount, 'audioPlayCount'),
+        (q.speeds || []).map(function (x) { return fixed(x, 2, 'speeds'); }).join('/'),
+        q.isCorrect ? '1' : '0'
+      ].join(',');
+    }).join(';');
+
+    return [
+      'LIWA-DATA', VERSION,
+      String(s.appId), String(s.appVersion), String(s.sessionId), String(s.timestamp),
+      s.mode, fixed(s.initialSpeed, 2, 'initialSpeed'),
+      sanitizeField(s.praName), sanitizeField(s.proctorId), sanitizeField(s.candidateId),
+      String(total), uint(s.maxScore, 'maxScore'), partStr,
+      fixed(s.totalDurationSec, 1, 'totalDurationSec'), uint(s.langToggleCount, 'langToggleCount'),
+      reserved, 'Q:' + qStr
+    ].join('|');
+  }
+
+  /* ---------- LIWA-DATA 行の解析（正規形チェック付き） ---------- */
+  function parseDataLine(line) {
+    function fail(msg) { return { ok: false, error: msg }; }
+    var f = String(line).split('|');
+    if (f.length !== 18) return fail('項目数が18ではありません');
+    if (f[0] !== 'LIWA-DATA') return fail('識別子が不正です');
+    if (f[1] !== VERSION) return fail('未対応の仕様バージョンです: ' + f[1]);
+    if (!RE_APPID.test(f[2]) || !RE_APPVER.test(f[3]) || !RE_SID.test(f[4]) || !RE_TS.test(f[5])) return fail('基本項目の書式が不正です');
+    if (f[6] !== 'practice' && f[6] !== 'production') return fail('mode が不正です');
+    if (!RE_SPD.test(f[7])) return fail('初期速度の書式が不正です');
+    if (!RE_UINT.test(f[11]) || !RE_UINT.test(f[12])) return fail('得点の書式が不正です');
+    var parts = f[13].split(',');
+    for (var i = 0; i < parts.length; i++) { if (!RE_UINT.test(parts[i])) return fail('部別得点の書式が不正です'); }
+    if (!RE_DUR.test(f[14])) return fail('総所要時間の書式が不正です');
+    if (!RE_UINT.test(f[15])) return fail('切替回数の書式が不正です');
+    if (!RE_RES.test(f[16])) return fail('予備項目の書式が不正です');
+    if (f[17].slice(0, 2) !== 'Q:') return fail('設問ログの書式が不正です');
+
+    var qs = [];
+    var entries = f[17].slice(2).split(';');
+    for (var j = 0; j < entries.length; j++) {
+      var e = entries[j].split(',');
+      if (e.length !== 7) return fail('設問ログの項目数が不正です（' + (j + 1) + '件目）');
+      if (!RE_UINT.test(e[0]) || !RE_UINT.test(e[1]) || !RE_DUR.test(e[2]) || !RE_UINT.test(e[3]) || !RE_UINT.test(e[4]) || (e[6] !== '0' && e[6] !== '1')) {
+        return fail('設問ログの書式が不正です（' + (j + 1) + '件目）');
+      }
+      var sp = [];
+      if (e[5] !== '') {
+        var sv = e[5].split('/');
+        for (var k = 0; k < sv.length; k++) {
+          if (!RE_SPD.test(sv[k])) return fail('再生速度の書式が不正です（' + (j + 1) + '件目）');
+          sp.push(parseFloat(sv[k]));
+        }
+      }
+      qs.push({
+        qIndex: Number(e[0]), part: Number(e[1]), durationSec: parseFloat(e[2]),
+        changeCount: Number(e[3]), audioPlayCount: Number(e[4]), speeds: sp, isCorrect: e[6] === '1'
+      });
+    }
+
+    var data = {
+      appId: f[2], appVersion: f[3], sessionId: f[4], timestamp: f[5], mode: f[6],
+      initialSpeed: parseFloat(f[7]), praName: f[8], proctorId: f[9], candidateId: f[10],
+      totalScore: Number(f[11]), maxScore: Number(f[12]),
+      partScores: parts.map(Number), totalDurationSec: parseFloat(f[14]),
+      langToggleCount: Number(f[15]), reserved: f[16], questions: qs
+    };
+
+    var rebuilt;
+    try { rebuilt = buildDataLine(data); } catch (err) { return fail(err.message); }
+    if (rebuilt !== String(line)) return fail('正規形ではありません（数値の桁・空白・文字の整形が仕様と異なります）');
+    return { ok: true, data: data };
+  }
+
+  /* ---------- 管理者用テキストの生成（DATA行から完全再生成） ---------- */
+  function pct(a, b) { return b > 0 ? Math.round(a / b * 100) : 0; }
+
+  function renderText(line, appDef) {
+    var p = parseDataLine(line);
+    if (!p.ok) throw new Error(p.error);
+    var d = p.data;
+    if (!appDef || !appDef.parts || appDef.parts.length !== d.partScores.length) {
+      throw new Error('部の数がアプリ登録表と一致しません');
+    }
+
+    var ts = d.timestamp;
+    var when = ts.slice(0, 4) + '-' + ts.slice(4, 6) + '-' + ts.slice(6, 8) + ' ' + ts.slice(8, 10) + ':' + ts.slice(10, 12);
+    var modeLabel = d.mode === 'production' ? '本番モード' : '練習モード';
+
+    var sec = Math.round(d.totalDurationSec);
+    var avg = (d.totalDurationSec / d.questions.length).toFixed(1);
+
+    var totalChange = 0, totalAudio = 0, maxChange = 0, maxQ = 0, speeds = [];
+    d.questions.forEach(function (q) {
+      totalChange += q.changeCount;
+      totalAudio += q.audioPlayCount;
+      if (q.changeCount > maxChange || (q.changeCount === maxChange && maxChange > 0 && q.qIndex < maxQ)) {
+        maxChange = q.changeCount; maxQ = q.qIndex;
+      }
+      q.speeds.forEach(function (x) {
+        var t = x.toFixed(2) + 'x';
+        if (speeds.indexOf(t) < 0) speeds.push(t);
+      });
+    });
+
+    var L = [];
+    L.push(RULE);
+    L.push('Yoshida EdTech Works 診断結果サマリー');
+    L.push(RULE);
+    L.push('[基本情報]');
+    L.push('セッションID: #' + d.sessionId);
+    L.push('実施機関(PRA): ' + d.praName + ' / 立会: ' + d.proctorId);
+    L.push('受験者ID: ' + d.candidateId);
+    L.push('実施日時: ' + when + ' (' + modeLabel + ' / 初期速度: ' + d.initialSpeed.toFixed(2) + 'x)');
+    L.push('');
+    L.push('[総合スコア]');
+    L.push('総合: ' + d.totalScore + '/' + d.maxScore + ' (' + pct(d.totalScore, d.maxScore) + '%) - ' + appDef.judge(d.totalScore, d.maxScore, d));
+    appDef.parts.forEach(function (part, i) {
+      L.push('- ' + part.label + ': ' + d.partScores[i] + '/' + part.max + ' (' + pct(d.partScores[i], part.max) + '%)');
+    });
+    L.push('');
+    L.push('[操作記録 (LIWA Telemetry)]');
+    L.push('- 総所要時間: ' + Math.floor(sec / 60) + '分' + (sec % 60) + '秒 (' + sec + '秒 / 平均 ' + avg + '秒/問)');
+    L.push('- 選択肢変更回数: 計' + totalChange + '回 (最多: ' + (maxChange > 0 ? 'Q' + maxQ + 'で' + maxChange + '回' : 'なし') + ')');
+    L.push('- 音声再生回数: 計' + totalAudio + '回 (再生速度: ' + (speeds.length ? speeds.join(', ') : 'なし') + ')');
+    L.push('- 言語/ふりがな切替回数: ' + d.langToggleCount + '回');
+    L.push('');
+    L.push('[LIWA-DATA]');
+    L.push(line);
+    L.push(sign(line));
+    L.push(NOTE);
+    L.push(RULE);
+    return L.join('\n');
+  }
+
+  function buildAdminText(session, appDef) {
+    var def = appDef || registry[session.appId];
+    if (!def) throw new Error('未登録の app_id です: ' + session.appId);
+    var s = {};
+    for (var k in session) { if (Object.prototype.hasOwnProperty.call(session, k)) s[k] = session[k]; }
+    if (s.maxScore === undefined) {
+      s.maxScore = def.parts.reduce(function (a, p) { return a + p.max; }, 0);
+    }
+    return renderText(buildDataLine(s), def);
+  }
+
+  /* ---------- 検証 ---------- */
+  function normalizeLines(text) {
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n').map(function (l) { return l.replace(/\s+$/, ''); });
+    while (lines.length && lines[0] === '') lines.shift();
+    while (lines.length && lines[lines.length - 1] === '') lines.pop();
+    return lines;
+  }
+
+  // status: ok / sig_only_ok / sig_mismatch / display_mismatch / format_error / unregistered
+  function verify(text, reg) {
+    reg = reg || registry;
+    var lines = normalizeLines(text);
+    var dataLines = [], sigLines = [];
+    lines.forEach(function (l) {
+      var t = l.trim();
+      if (t.indexOf('LIWA-DATA|') === 0) dataLines.push(t);
+      else if (RE_SIG.test(t)) sigLines.push(RE_SIG.exec(t)[1]);
+    });
+    if (dataLines.length !== 1 || sigLines.length !== 1) {
+      return { status: 'format_error', message: 'LIWA-DATA行とLIWA-SIG行が1つずつ見つかりません' };
+    }
+    var line = dataLines[0];
+    var expected = hash(line + '|' + SALT);
+    var given = sigLines[0];
+    if (expected !== given) {
+      return { status: 'sig_mismatch', sigGiven: given, sigExpected: expected, message: '署名が一致しません（データ行が改変されている可能性があります）' };
+    }
+    var p = parseDataLine(line);
+    if (!p.ok) return { status: 'format_error', sigOk: true, message: p.error };
+    var def = reg[p.data.appId];
+    if (!def) {
+      return { status: 'unregistered', sigOk: true, appId: p.data.appId, message: '署名は一致しましたが、app_id がこの検証ページに登録されていないため、表示内容の突き合わせはできません' };
+    }
+    var nonEmpty = lines.filter(function (l) { return l.trim() !== ''; });
+    if (nonEmpty.length <= 2) {
+      return { status: 'sig_only_ok', sigOk: true, appId: p.data.appId, message: '署名は一致しました（データ行と署名行のみ。表示内容の突き合わせは行っていません）' };
+    }
+    var expectedLines;
+    try { expectedLines = renderText(line, def).split('\n'); }
+    catch (err) { return { status: 'format_error', sigOk: true, message: err.message }; }
+
+    var diffs = [];
+    var n = Math.max(lines.length, expectedLines.length);
+    for (var i = 0; i < n; i++) {
+      var a = i < lines.length ? lines[i] : '(行なし)';
+      var b = i < expectedLines.length ? expectedLines[i] : '(行なし)';
+      if (a !== b) diffs.push({ line: i + 1, expected: b, actual: a });
+    }
+    if (diffs.length) {
+      return { status: 'display_mismatch', sigOk: true, appId: p.data.appId, diffs: diffs, message: '署名は一致しましたが、表示部分がデータ行から再生成した内容と異なります' };
+    }
+    return { status: 'ok', sigOk: true, appId: p.data.appId, message: '一致しました（改変の抑止・確認の目安です。暗号学的な改ざん防止ではありません）' };
+  }
+
+  return {
+    VERSION: VERSION,
+    registry: registry,
+    hash: hash,
+    sign: sign,
+    sanitizeField: sanitizeField,
+    formatTimestamp: formatTimestamp,
+    buildDataLine: buildDataLine,
+    parseDataLine: parseDataLine,
+    renderText: renderText,
+    buildAdminText: buildAdminText,
+    verify: verify
+  };
+});
+
+</script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var META = {
+    ok: { m: '○', l: '一致', c: 'ok' },
+    sig_only_ok: { m: '△', l: '署名のみ一致', c: 'part' },
+    unregistered: { m: '△', l: '署名は一致（表示は未確認）', c: 'part' },
+    display_mismatch: { m: '×', l: '不一致（表示部分）', c: 'ng' },
+    sig_mismatch: { m: '×', l: '不一致（署名）', c: 'ng' },
+    format_error: { m: '×', l: '形式エラー', c: 'ng' }
+  };
+  function el(tag, text) { var e = document.createElement(tag); if (text != null) e.textContent = text; return e; }
+
+  function render(r) {
+    var out = $('out'), meta = META[r.status];
+    out.textContent = '';
+    out.className = meta.c;
+    var h = el('h2'); h.appendChild(el('span', meta.m)).className = 'mark'; h.appendChild(document.createTextNode(meta.l));
+    out.appendChild(h);
+    out.appendChild(Object.assign(el('p', r.message), { className: 'meta' }));
+    if (r.appId) out.appendChild(Object.assign(el('p', 'アプリ: ' + r.appId), { className: 'meta' }));
+    if (r.status === 'sig_mismatch') {
+      out.appendChild(Object.assign(el('p', '貼り付けられた署名: ' + r.sigGiven + ' ／ 再計算した署名: ' + r.sigExpected), { className: 'meta' }));
+    }
+    if (r.diffs && r.diffs.length) {
+      var shown = r.diffs.slice(0, 30);
+      var wrap = el('div'); wrap.className = 'scroll';
+      var t = el('table'), hr = el('tr');
+      ['行', '再生成した内容', '貼り付けられた内容'].forEach(function (x) { hr.appendChild(el('th', x)); });
+      t.appendChild(hr);
+      shown.forEach(function (d) {
+        var tr = el('tr');
+        [String(d.line), d.expected, d.actual].forEach(function (x) { tr.appendChild(el('td', x)); });
+        t.appendChild(tr);
+      });
+      wrap.appendChild(t); out.appendChild(wrap);
+      if (r.diffs.length > shown.length) out.appendChild(el('p', 'ほか ' + (r.diffs.length - shown.length) + ' 行'));
+    }
+  }
+
+  $('go').addEventListener('click', function () {
+    var t = $('in').value;
+    if (!t.trim()) {
+      var out = $('out'); out.textContent = ''; out.className = 'info';
+      out.appendChild(el('p', 'テキストを貼り付けてください。'));
+      return;
+    }
+    var r;
+    try { r = LiwaSig.verify(t); }
+    catch (e) { r = { status: 'format_error', message: '確認中にエラーが発生しました: ' + e.message }; }
+    render(r);
+  });
+  $('clr').addEventListener('click', function () {
+    $('in').value = ''; $('out').textContent = ''; $('out').className = ''; $('in').focus();
+  });
+})();
+</script>
+</body>
+</html>
