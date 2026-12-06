@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>時間配分・イレギュラー対応チェック | TIME TRIAGE CHECK</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --cream: #EFEAE0; --cream-card: #F7F4EE; --cream-deep: #E3DDD1; --ink: #2B2926; --ink-muted: #5E5A54;
+      --mango: #E08A34; --calamansi: #2E8B76; --hibiscus: #D9637A; --banana: #E0B23A;
+      --font-serif: 'Shippori Mincho', 'Hiragino Mincho ProN', serif;
+      --font-sans: 'Zen Kaku Gothic New', 'Hiragino Kaku Gothic ProN', sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--cream); color: var(--ink); font-family: var(--font-sans); line-height: 1.65; min-height: 100vh; display: flex; flex-direction: column; }
+    ruby rt { font-size: 0.58em; color: var(--ink-muted); font-weight: 400; }
+    header { background: var(--cream-card); border-bottom: 2px solid var(--ink); padding: 12px 16px; position: sticky; top: 0; z-index: 20; }
+    .header-inner { max-width: 820px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .brand-title { font-family: var(--font-serif); font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .brand-badge { background: var(--ink); color: var(--cream); font-family: var(--font-sans); font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
+    .controls-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .lang-group { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; background: var(--cream); }
+    .lang-btn { background: transparent; border: none; border-right: 1px solid var(--ink); color: var(--ink); font-family: var(--font-sans); font-size: 0.78rem; font-weight: 700; padding: 5px 10px; cursor: pointer; }
+    .lang-btn:last-child { border-right: none; }
+    .lang-btn.active { background: var(--ink); color: var(--cream); }
+    .sound-btn { background: var(--cream); border: 1.5px solid var(--ink); border-radius: 8px; color: var(--ink); font-size: 0.78rem; font-weight: 700; padding: 5px 10px; cursor: pointer; }
+    .sound-btn.muted { opacity: 0.55; }
+    main { flex: 1; width: 100%; max-width: 820px; margin: 0 auto; padding: 20px 16px 40px; }
+    .card { background: var(--cream-card); border: 2px solid var(--ink); border-radius: 12px; box-shadow: 0 3px 0 rgba(43, 41, 38, 0.14); padding: 22px 20px; margin-bottom: 18px; }
+    h1, h2, h3 { font-family: var(--font-serif); line-height: 1.4; }
+    .intro-hero { border-left: 6px solid var(--mango); padding-left: 14px; margin-bottom: 18px; }
+    .intro-hero h1 { font-size: 1.5rem; margin-bottom: 6px; }
+    .rule-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 18px 0; }
+    .rule-box { background: var(--cream); border: 1.5px solid var(--ink); border-radius: 8px; padding: 12px 14px; }
+    .rule-box-title { font-weight: 700; font-size: 0.85rem; color: var(--calamansi); margin-bottom: 4px; }
+    .rule-box p { font-size: 0.88rem; }
+    .ops-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 16px; margin: 18px 0; }
+    .ops-cell label, .ops-label { display: block; font-weight: 700; font-size: 0.9rem; margin-bottom: 6px; }
+    .ops-cell .text-input { max-width: none; }
+    .seg-group { display: flex; border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; background: #FFFDF9; }
+    .seg { flex: 1; margin: 0 !important; cursor: pointer; }
+    .seg + .seg { border-left: 2px solid var(--ink); }
+    .seg input { position: absolute; opacity: 0; pointer-events: none; }
+    .seg span { display: block; text-align: center; padding: 10px 8px; font-weight: 700; font-size: 0.95rem; }
+    .seg input:checked + span { background: var(--calamansi); color: #FFF; }
+    .seg input:focus-visible + span { outline: 3px solid var(--mango); outline-offset: -3px; }
+    .sig-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sig-actions a.btn { text-decoration: none; }
+    .input-row { margin: 18px 0; }
+    .input-row label { display: block; font-weight: 700; font-size: 0.9rem; margin-bottom: 6px; }
+    .text-input { width: 100%; max-width: 340px; padding: 10px 12px; font-size: 1rem; font-family: var(--font-sans); background: #FFFDF9; border: 2px solid var(--ink); border-radius: 8px; color: var(--ink); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-family: var(--font-sans); font-weight: 700; font-size: 1rem; padding: 12px 24px; border-radius: 10px; border: 2px solid var(--ink); cursor: pointer; box-shadow: 0 3px 0 rgba(43, 41, 38, 0.14); }
+    .btn:active { transform: translateY(2px); box-shadow: none; }
+    .btn-primary { background: var(--calamansi); color: #FFF; }
+    .btn-mango { background: var(--mango); color: #FFF; }
+    .btn-outline { background: var(--cream); color: var(--ink); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .btn-sm { padding: 5px 12px; font-size: 0.8rem; box-shadow: none; }
+    button:focus-visible, input:focus-visible { outline: 3px solid var(--mango); outline-offset: 2px; }
+    .quiz-meta { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .q-counter { font-weight: 700; font-size: 0.95rem; }
+    .cat-pill { font-size: 0.78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--ink); background: var(--banana); }
+    .cat-pill[data-cat="parallel_task"] { background: #A8D5BA; }
+    .cat-pill[data-cat="reallocation"] { background: #F4B982; }
+    .cat-pill[data-cat="triage"] { background: #F09EA7; }
+    .progress-track { width: 100%; height: 10px; background: var(--cream-deep); border: 1.5px solid var(--ink); border-radius: 999px; overflow: hidden; margin-bottom: 16px; }
+    .progress-fill { height: 100%; background: var(--calamansi); width: 0%; transition: width 0.25s ease; }
+    .timeline-box { background: var(--cream); border: 1.5px solid var(--ink); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }
+    .timeline-header { display: flex; justify-content: space-between; font-size: 0.82rem; font-weight: 700; margin-bottom: 8px; }
+    .timeline-bar { display: flex; width: 100%; height: 28px; background: #FFFDF9; border: 1.5px solid var(--ink); border-radius: 6px; overflow: hidden; }
+    .tl-seg { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 700; color: #FFF; border-right: 1px solid var(--ink); white-space: nowrap; overflow: hidden; padding: 0 4px; }
+    .tl-seg:last-child { border-right: none; }
+    .tl-seg.work { background: var(--calamansi); }
+    .tl-seg.fixed { background: var(--mango); }
+    .tl-seg.alert { background: var(--hibiscus); }
+    .tl-seg.free { background: var(--cream-deep); color: var(--ink); }
+    .timeline-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 0.76rem; color: var(--ink-muted); }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--ink); }
+    .scenario-text { font-size: 1.06rem; font-weight: 500; margin-bottom: 18px; line-height: 1.85; }
+    .options-list { display: flex; flex-direction: column; gap: 10px; }
+    .option-btn { width: 100%; text-align: left; background: #FFFDF9; border: 2px solid var(--ink); border-radius: 10px; padding: 13px 16px; font-family: var(--font-sans); font-size: 0.98rem; color: var(--ink); cursor: pointer; display: flex; align-items: flex-start; gap: 12px; line-height: 1.7; }
+    .option-btn:hover { background: var(--cream); }
+    .option-btn.selected { background: #E2F1EC; border-color: var(--calamansi); box-shadow: 0 0 0 2px var(--calamansi); }
+    .option-key { flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--ink); background: var(--cream); font-weight: 700; font-size: 0.85rem; display: inline-flex; align-items: center; justify-content: center; }
+    .option-btn.selected .option-key { background: var(--calamansi); color: #FFF; border-color: var(--calamansi); }
+    .nav-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; gap: 12px; }
+    .score-banner { background: var(--cream); border: 2px solid var(--ink); border-radius: 10px; padding: 18px; text-align: center; margin-bottom: 18px; }
+    .score-big { font-family: var(--font-serif); font-size: 2.3rem; font-weight: 700; color: var(--calamansi); }
+    .cat-breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 18px; }
+    .cat-stat { background: var(--cream); border: 1.5px solid var(--ink); border-radius: 8px; padding: 10px 12px; }
+    .cat-stat-label { font-size: 0.78rem; font-weight: 700; color: var(--ink-muted); }
+    .cat-stat-val { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
+    .sig-panel { background: #2B2926; color: #EFEAE0; border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; }
+    .sig-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-family: var(--font-sans); font-weight: 700; color: var(--banana); }
+    #ui-sig-output { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.78rem; line-height: 1.5; white-space: pre-wrap; word-break: break-all; max-height: 380px; overflow: auto; }
+    .review-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .review-head h3 { margin: 0; }
+    .acc-item { border: 1.5px solid var(--ink); border-left: 8px solid var(--hibiscus); border-radius: 8px; background: #FFFDF9; margin-bottom: 8px; overflow: hidden; }
+    .acc-item.ok { border-left-color: var(--calamansi); }
+    .acc-head { width: 100%; text-align: left; background: transparent; border: none; font-family: var(--font-sans); font-size: 0.9rem; font-weight: 700; color: var(--ink); padding: 10px 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .acc-body { display: none; padding: 4px 14px 14px; border-top: 1px dashed rgba(43, 41, 38, 0.3); }
+    .acc-item.open .acc-body { display: block; }
+    .acc-opt { font-size: 0.88rem; padding: 2px 0; }
+    .acc-opt.correct { color: var(--calamansi); font-weight: 700; }
+    .acc-opt.chosen-ng { color: var(--hibiscus); font-weight: 700; }
+    .badge-ok { display: inline-block; background: var(--calamansi); color: #FFF; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-right: 6px; }
+    .badge-ng { display: inline-block; background: var(--hibiscus); color: #FFF; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-right: 6px; }
+    .rationale-box { background: var(--cream); border-left: 4px solid var(--calamansi); padding: 8px 12px; margin-top: 8px; font-size: 0.9rem; }
+    .err-msg { color: var(--hibiscus); font-weight: 700; }
+    .hidden { display: none !important; }
+    footer { text-align: center; padding: 14px; font-size: 0.78rem; color: var(--ink-muted); border-top: 1px solid rgba(43, 41, 38, 0.2); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand-title">
+        <span class="brand-badge">HAKBANG</span>
+        <span id="ui-app-title">時間配分・イレギュラー対応チェック</span>
+      </div>
+      <div class="controls-bar">
+        <div class="lang-group" role="group">
+          <button type="button" class="lang-btn active" data-lang="ja">日本語</button>
+          <button type="button" class="lang-btn" data-lang="ruby">ふりがな</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="tl">TL</button>
+        </div>
+        <button type="button" id="btn-sound" class="sound-btn" aria-pressed="true">♪ 437Hz ON</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="screen-intro" class="card">
+      <div class="intro-hero">
+        <h1 id="ui-intro-heading">時間配分・イレギュラー対応チェック</h1>
+        <p id="ui-intro-lead"></p>
+      </div>
+      <div class="rule-grid">
+        <div class="rule-box"><div class="rule-box-title" id="ui-rule1-title"></div><p id="ui-rule1-desc"></p></div>
+        <div class="rule-box"><div class="rule-box-title" id="ui-rule2-title"></div><p id="ui-rule2-desc"></p></div>
+        <div class="rule-box"><div class="rule-box-title" id="ui-rule3-title"></div><p id="ui-rule3-desc"></p></div>
+      </div>
+      <div class="ops-grid">
+        <div class="ops-cell">
+          <label for="input-candidate" id="ui-label-name">受験者名 / ID（任意・署名データに反映）</label>
+          <input type="text" id="input-candidate" class="text-input" placeholder="例：TARO / ID-001" maxlength="32" />
+        </div>
+        <div class="ops-cell">
+          <span class="ops-label" id="ui-label-mode">実施モード</span>
+          <div class="seg-group" role="radiogroup" aria-labelledby="ui-label-mode">
+            <label class="seg"><input type="radio" name="test-mode" value="practice" checked /><span id="ui-mode-practice">練習モード</span></label>
+            <label class="seg"><input type="radio" name="test-mode" value="production" /><span id="ui-mode-production">本番モード</span></label>
+          </div>
+        </div>
+        <div class="ops-cell">
+          <label for="input-pra" id="ui-label-pra">実施機関名 / PRA（任意）</label>
+          <input type="text" id="input-pra" class="text-input" placeholder="例：Infowell / Mother's Way" maxlength="40" />
+        </div>
+        <div class="ops-cell">
+          <label for="input-proctor" id="ui-label-proctor">立会担当者ID（任意）</label>
+          <input type="text" id="input-proctor" class="text-input" placeholder="例：PROCTOR-01" maxlength="40" />
+        </div>
+      </div>
+      <button type="button" id="btn-start" class="btn btn-primary">チェックを開始する（全10問）</button>
+    </section>
+
+    <section id="screen-quiz" class="card hidden">
+      <div class="quiz-meta">
+        <span id="ui-q-counter" class="q-counter">Q1 / 10</span>
+        <span id="ui-cat-pill" class="cat-pill">カテゴリー</span>
+      </div>
+      <div class="progress-track"><div id="ui-progress-fill" class="progress-fill"></div></div>
+      <div class="timeline-box">
+        <div class="timeline-header">
+          <span id="ui-tl-window">09:00 - 12:00 (180分)</span>
+          <span id="ui-tl-note">時間配分イメージ</span>
+        </div>
+        <div id="ui-tl-bar" class="timeline-bar"></div>
+        <div id="ui-tl-legend" class="timeline-legend"></div>
+      </div>
+      <div id="ui-scenario" class="scenario-text"></div>
+      <div id="ui-options" class="options-list" role="radiogroup"></div>
+      <div class="nav-footer">
+        <button type="button" id="btn-prev" class="btn btn-outline">← 前の問題</button>
+        <button type="button" id="btn-next" class="btn btn-primary" disabled>次の問題へ →</button>
+      </div>
+    </section>
+
+    <section id="screen-result" class="card hidden">
+      <h2 id="ui-res-heading" style="margin-bottom: 12px;">判定結果・行動ログレポート</h2>
+      <div class="score-banner">
+        <div style="font-size: 0.9rem; font-weight: 700; margin-bottom: 4px;">総合正答数</div>
+        <div id="ui-res-score" class="score-big">0 / 10 (0%)</div>
+        <div id="ui-res-judge" style="font-weight: 700; margin-top: 4px;"></div>
+        <div id="ui-res-telemetry" style="font-size: 0.84rem; color: var(--ink-muted); margin-top: 6px;"></div>
+      </div>
+      <div id="ui-cat-breakdown" class="cat-breakdown"></div>
+      <div class="sig-panel">
+        <div class="sig-header">
+          <span>管理者用テキスト (LIWA-SIG v1)</span>
+          <div class="sig-actions">
+            <button type="button" id="btn-copy-sig" class="btn btn-mango btn-sm">管理者用テキストをコピー</button>
+            <a id="link-verify" class="btn btn-outline btn-sm" href="./verify.html" target="_blank" rel="noopener">結果検証ページ ↗</a>
+          </div>
+        </div>
+        <div id="ui-sig-output"></div>
+      </div>
+      <div class="review-head">
+        <h3 id="ui-review-heading">全10問の振り返りと現場解説</h3>
+        <div>
+          <button type="button" id="btn-open-all" class="btn btn-outline btn-sm">すべて開く</button>
+          <button type="button" id="btn-close-all" class="btn btn-outline btn-sm">すべて閉じる</button>
+        </div>
+      </div>
+      <div id="ui-review-list"></div>
+      <div style="margin-top: 22px;">
+        <button type="button" id="btn-restart" class="btn btn-outline">最初からやり直す</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>Yoshida EdTech Works / HAKBANG &mdash; Offline Assessment Engine (LIWA Telemetry + LIWA-SIG v1)</footer>
+
+  <script>
+    window.TTC_SSOT_DATA = {
+      meta: {
+        app_id: "time-triage-check",
+        version: "1.2.0",
+        categories: {
+          reverse_calc: { ja: "A. 残り時間・逆算計算", ruby: "A. <ruby>残<rt>のこ</rt></ruby>り<ruby>時間<rt>じかん</rt></ruby>・<ruby>逆算<rt>ぎゃくさん</rt></ruby>", en: "A. Reverse & Remaining Time", tl: "A. Natitirang Oras" },
+          parallel_task: { ja: "B. 並行作業・スキマ活用", ruby: "B. <ruby>並行<rt>へいこう</rt></ruby><ruby>作業<rt>さぎょう</rt></ruby>・スキマ<ruby>活用<rt>かつよう</rt></ruby>", en: "B. Parallel Tasks", tl: "B. Sabayang Gawain" },
+          reallocation: { ja: "C. 突発遅延・時間再配分", ruby: "C. <ruby>突発<rt>とっぱつ</rt></ruby><ruby>遅延<rt>ちえん</rt></ruby>・<ruby>再配分<rt>さいはいぶん</rt></ruby>", en: "C. Time Reallocation", tl: "C. Pagbabago ng Oras" },
+          triage: { ja: "D. 緊急時の優先順位", ruby: "D. <ruby>緊急時<rt>きんきゅうじ</rt></ruby>の<ruby>優先<rt>ゆうせん</rt></ruby><ruby>順位<rt>じゅんい</rt></ruby>", en: "D. Emergency Triage", tl: "D. Priyoridad sa Emerhensiya" }
+        }
+      },
+      ui: {
+        app_title: { ja: "時間配分・イレギュラー対応チェック", ruby: "<ruby>時間<rt>じかん</rt></ruby><ruby>配分<rt>はいぶん</rt></ruby>・イレギュラー<ruby>対応<rt>たいおう</rt></ruby>チェック", en: "Time Triage & Allocation Check", tl: "Pagsusuri sa Oras at Emerhensiya" },
+        intro_lead: { ja: "180分（3時間）の勤務枠の中で、作業の逆算・並行段取り・突発トラブル時の優先順位（トリアージ）を確認します。", ruby: "180<ruby>分<rt>ふん</rt></ruby>（3<ruby>時間<rt>じかん</rt></ruby>）の<ruby>勤務枠<rt>きんむわく</rt></ruby>で、<ruby>逆算<rt>ぎゃくさん</rt></ruby>・<ruby>並行<rt>へいこう</rt></ruby><ruby>段取<rt>だんど</rt></ruby>り・<ruby>優先<rt>ゆうせん</rt></ruby><ruby>順位<rt>じゅんい</rt></ruby>を<ruby>確認<rt>かくにん</rt></ruby>します。", en: "Evaluate time calculation, parallel planning, and emergency triage within a 180-min (3h) care shift.", tl: "Suriin ang pagkalkula ng oras, sabayang gawain, at prayoridad sa emerhensiya sa loob ng 180 minuto." },
+        rule1_title: { ja: "① 180分（3時間）の基本枠", ruby: "① 180<ruby>分<rt>ふん</rt></ruby>の<ruby>基本枠<rt>きほんわく</rt></ruby>", en: "1. 180-Min Shift Block", tl: "1. 180-Minutong Oras" },
+        rule1_desc: { ja: "「9:00〜12:00」等の180分を基準に、残り時間と開始時刻を逆算します。", ruby: "9:00〜12:00などの180<ruby>分<rt>ふん</rt></ruby>を<ruby>基準<rt>きじゅん</rt></ruby>に<ruby>逆算<rt>ぎゃくさん</rt></ruby>します。", en: "Calculate remaining minutes and start times based on 180 minutes.", tl: "Kalkulahin ang natitirang minuto batay sa 180 minuto." },
+        rule2_title: { ja: "② 安全と生活リズム最優先", ruby: "② <ruby>安全<rt>あんぜん</rt></ruby>と<ruby>食事<rt>しょくじ</rt></ruby><ruby>最優先<rt>さいゆうせん</rt></ruby>", en: "2. Safety & Meals First", tl: "2. Kaligtasan at Pagkain Muna" },
+        rule2_desc: { ja: "転倒防止・火の元・服薬・食事時間は絶対に削らず、清掃などの優先度を調整します。", ruby: "<ruby>転倒<rt>てんとう</rt></ruby><ruby>防止<rt>ぼうし</rt></ruby>・<ruby>服薬<rt>ふくやく</rt></ruby>・<ruby>食事<rt>しょくじ</rt></ruby>は<ruby>削<rt>けず</rt></ruby>らず、<ruby>清掃<rt>せいそう</rt></ruby>などを<ruby>調整<rt>ちょうせい</rt></ruby>します。", en: "Never cut safety, meds, or meal deadlines; adjust cleaning instead.", tl: "Huwag bawasan ang kaligtasan, gamot, at pagkain; paglilinis ang ibawas." },
+        rule3_title: { ja: "③ 全10問・行動ログ署名出力", ruby: "③ <ruby>全<rt>ぜん</rt></ruby>10<ruby>問<rt>もん</rt></ruby>・<ruby>署名<rt>しょめい</rt></ruby><ruby>出力<rt>しゅつりょく</rt></ruby>", en: "3. 10 Questions + LIWA-SIG", tl: "3. 10 Tanong + LIWA-SIG" },
+        rule3_desc: { ja: "終了後、カテゴリー別正答率と改ざん検知署名（LIWA-SIG）付きレポートを発行します。", ruby: "<ruby>終了後<rt>しゅうりょうご</rt></ruby>、<ruby>正答率<rt>せいとうりつ</rt></ruby>とLIWA-SIG<ruby>署名<rt>しょめい</rt></ruby>レポートを<ruby>発行<rt>はっこう</rt></ruby>します。", en: "Generates category scores and LIWA-SIG v1 code upon completion.", tl: "Naglalabas ng marka at LIWA-SIG v1 code pagkatapos." },
+        label_name: { ja: "受験者名 / ID（任意・署名データに反映）", ruby: "<ruby>受験者名<rt>じゅけんしゃめい</rt></ruby> / ID（<ruby>任意<rt>にんい</rt></ruby>）", en: "Candidate Name / ID (Optional)", tl: "Pangalan / ID (Opsyonal)" },
+        btn_start: { ja: "チェックを開始する（全10問）", ruby: "チェックを<ruby>開始<rt>かいし</rt></ruby>する（<ruby>全<rt>ぜん</rt></ruby>10<ruby>問<rt>もん</rt></ruby>）", en: "Start Check (10 Questions)", tl: "Simulan (10 Tanong)" },
+        btn_prev: { ja: "← 前の問題", ruby: "← <ruby>前<rt>まえ</rt></ruby>の<ruby>問題<rt>もんだい</rt></ruby>", en: "← Prev", tl: "← Nakaraan" },
+        btn_next: { ja: "次の問題へ →", ruby: "<ruby>次<rt>つぎ</rt></ruby>の<ruby>問題<rt>もんだい</rt></ruby>へ →", en: "Next →", tl: "Susunod →" },
+        btn_finish: { ja: "回答を確定して結果を見る", ruby: "<ruby>結果<rt>けっか</rt></ruby>を<ruby>見<rt>み</rt></ruby>る", en: "View Report", tl: "Tingnan ang Resulta" },
+        res_heading: { ja: "判定結果・行動ログレポート", ruby: "<ruby>判定<rt>はんてい</rt></ruby><ruby>結果<rt>けっか</rt></ruby>レポート", en: "Assessment Report", tl: "Ulat ng Resulta" },
+        label_mode: { ja: "実施モード", ruby: "<ruby>実施<rt>じっし</rt></ruby>モード", en: "Test Mode", tl: "Mode ng Test" },
+        mode_practice: { ja: "練習モード", ruby: "<ruby>練習<rt>れんしゅう</rt></ruby>モード", en: "Practice", tl: "Practice" },
+        mode_production: { ja: "本番モード", ruby: "<ruby>本番<rt>ほんばん</rt></ruby>モード", en: "Production", tl: "Production" },
+        label_pra: { ja: "実施機関名 / PRA（任意）", ruby: "<ruby>実施<rt>じっし</rt></ruby><ruby>機関名<rt>きかんめい</rt></ruby> / PRA（<ruby>任意<rt>にんい</rt></ruby>）", en: "Institution / PRA (Optional)", tl: "Institusyon / PRA (Opsyonal)" },
+        label_proctor: { ja: "立会担当者ID（任意）", ruby: "<ruby>立会<rt>たちあい</rt></ruby><ruby>担当者<rt>たんとうしゃ</rt></ruby>ID（<ruby>任意<rt>にんい</rt></ruby>）", en: "Proctor ID (Optional)", tl: "Proctor ID (Opsyonal)" },
+        btn_verify: { ja: "結果検証ページ ↗", ruby: "<ruby>検証<rt>けんしょう</rt></ruby>ページ ↗", en: "Verify Tool ↗", tl: "Verify Tool ↗" },
+        review_heading: { ja: "全10問の振り返りと現場解説", ruby: "<ruby>全<rt>ぜん</rt></ruby>10<ruby>問<rt>もん</rt></ruby>の<ruby>解説<rt>かいせつ</rt></ruby>", en: "Review & Rationale", tl: "Paliwanag sa Bawat Tanong" }
+      },
+      questions: [
+        {
+          id: "ttc-001", category: "reverse_calc",
+          timeline: { window: "09:00 - 12:00 (180 min)", total: 180, segments: [
+            { label: "入浴 55m", min: 55, type: "work" }, { label: "清掃 35m", min: 35, type: "work" },
+            { label: "シーツ 25m", min: 25, type: "work" }, { label: "バイタル 15m", min: 15, type: "work" },
+            { label: "残り？", min: 50, type: "free" }
+          ]},
+          scenario: {
+            ja: "9:00〜12:00（180分）の枠で、入浴介助（55分）・居室清掃（35分）・シーツ交換（25分）・バイタル測定（15分）を行います。すべて終わったあと、記録作成に使える残り時間は何分ですか？",
+            ruby: "9:00〜12:00（180<ruby>分<rt>ふん</rt></ruby>）の<ruby>枠<rt>わく</rt></ruby>で、<ruby>入浴<rt>にゅうよく</rt></ruby><ruby>介助<rt>かいじょ</rt></ruby>（55<ruby>分<rt>ふん</rt></ruby>）・<ruby>清掃<rt>せいそう</rt></ruby>（35<ruby>分<rt>ふん</rt></ruby>）・シーツ<ruby>交換<rt>こうかん</rt></ruby>（25<ruby>分<rt>ふん</rt></ruby>）・バイタル（15<ruby>分<rt>ふん</rt></ruby>）を<ruby>行<rt>おこな</rt></ruby>います。<ruby>残<rt>のこ</rt></ruby>り<ruby>時間<rt>じかん</rt></ruby>は<ruby>何分<rt>なんぷん</rt></ruby>ですか？",
+            en: "In a 180-min shift (9:00-12:00), you do Bathing (55m), Cleaning (35m), Sheets (25m), and Vitals (15m). How many minutes remain for records?",
+            tl: "Sa 180-min shift (9:00-12:00), gagawin ang Pagpapaligo (55m), Paglilinis (35m), Kobre-kama (25m), at Vitals (15m). Ilang minuto ang natitira?"
+          },
+          options: [
+            { id: "A", is_correct: false, ja: "40分", ruby: "40<ruby>分<rt>ふん</rt></ruby>", en: "40 minutes", tl: "40 minuto" },
+            { id: "B", is_correct: true, ja: "50分", ruby: "50<ruby>分<rt>ふん</rt></ruby>", en: "50 minutes", tl: "50 minuto" },
+            { id: "C", is_correct: false, ja: "60分", ruby: "60<ruby>分<rt>ふん</rt></ruby>", en: "60 minutes", tl: "60 minuto" },
+            { id: "D", is_correct: false, ja: "130分", ruby: "130<ruby>分<rt>ふん</rt></ruby>", en: "130 minutes", tl: "130 minuto" }
+          ],
+          rationale: {
+            ja: "作業合計は 55+35+25+15 = 130分。180分 − 130分 = 50分が残り時間です。",
+            ruby: "<ruby>合計<rt>ごうけい</rt></ruby>130<ruby>分<rt>ふん</rt></ruby>なので、180 − 130 = 50<ruby>分<rt>ふん</rt></ruby>が<ruby>残<rt>のこ</rt></ruby>り<ruby>時間<rt>じかん</rt></ruby>です。",
+            en: "55+35+25+15 = 130m. 180 - 130 = 50 minutes remaining.",
+            tl: "55+35+25+15 = 130m. 180 - 130 = 50 minutong natitira."
+          }
+        },
+        {
+          id: "ttc-002", category: "reverse_calc",
+          timeline: { window: "Deadline 12:00", total: 180, segments: [
+            { label: "通常業務 110m", min: 110, type: "free" }, { label: "トイレ 35m", min: 35, type: "work" },
+            { label: "口腔 15m", min: 15, type: "work" }, { label: "配膳 20m", min: 20, type: "fixed" }
+          ]},
+          scenario: {
+            ja: "12:00ちょうどに昼食を開始するため、その前に「トイレ誘導（35分）」「口腔体操（15分）」「配膳準備（20分）」を行います。遅くとも何時何分から準備を始める必要がありますか？",
+            ruby: "12:00に<ruby>昼食<rt>ちゅうしょく</rt></ruby>を<ruby>始<rt>はじ</rt></ruby>めるため、トイレ<ruby>誘導<rt>ゆうどう</rt></ruby>（35<ruby>分<rt>ふん</rt></ruby>）・<ruby>口腔<rt>こうくう</rt></ruby><ruby>体操<rt>たいそう</rt></ruby>（15<ruby>分<rt>ふん</rt></ruby>）・<ruby>配膳<rt>はいぜん</rt></ruby>（20<ruby>分<rt>ふん</rt></ruby>）を<ruby>行<rt>おこな</rt></ruby>います。<ruby>何時<rt>なんじ</rt></ruby><ruby>何分<rt>なんぷん</rt></ruby>から<ruby>始<rt>はじ</rt></ruby>めますか？",
+            en: "To start lunch at 12:00, you need Toilet Assistance (35m), Oral Exercise (15m), and Meal Setup (20m). What is the latest start time?",
+            tl: "Para magsimula ang tanghalian ng 12:00, kailangan ang Banyo (35m), Ehersisyo sa Bibig (15m), at Paghahanda (20m). Anong oras dapat magsimula?"
+          },
+          options: [
+            { id: "A", is_correct: false, ja: "10:40", ruby: "10:40", en: "10:40", tl: "10:40" },
+            { id: "B", is_correct: true, ja: "10:50", ruby: "10:50", en: "10:50", tl: "10:50" },
+            { id: "C", is_correct: false, ja: "11:00", ruby: "11:00", en: "11:00", tl: "11:00" },
+            { id: "D", is_correct: false, ja: "11:10", ruby: "11:10", en: "11:10", tl: "11:10" }
+          ],
+          rationale: {
+            ja: "合計 35+15+20 = 70分（1時間10分）必要なので、12:00から逆算すると10:50開始です。",
+            ruby: "<ruby>合計<rt>ごうけい</rt></ruby>70<ruby>分<rt>ふん</rt></ruby>（1<ruby>時間<rt>じかん</rt></ruby>10<ruby>分<rt>ふん</rt></ruby>）を12:00から<ruby>逆算<rt>ぎゃくさん</rt></ruby>すると10:50です。",
+            en: "35+15+20 = 70m (1h 10m) before 12:00 is 10:50.",
+            tl: "35+15+20 = 70m (1 oras 10m) bago mag-12:00 ay 10:50."
+          }
+        },
+        {
+          id: "ttc-003", category: "parallel_task",
+          timeline: { window: "Parallel Machine & Cleaning", total: 130, segments: [
+            { label: "洗濯機 40m (並行:手作業)", min: 40, type: "work" },
+            { label: "乾燥機 30m (並行:手作業)", min: 30, type: "fixed" },
+            { label: "直列のロス 60m", min: 60, type: "free" }
+          ]},
+          scenario: {
+            ja: "洗濯機40分、乾燥機30分かかります。その稼働中に「トイレ掃除（20分）」「掃除機（25分）」「タオルたたみ（15分）」を並行して済ませた場合、全作業が完了する最短時間は何分ですか？",
+            ruby: "<ruby>洗濯機<rt>せんたくき</rt></ruby>40<ruby>分<rt>ふん</rt></ruby>、<ruby>乾燥機<rt>かんそうき</rt></ruby>30<ruby>分<rt>ふん</rt></ruby>の<ruby>間<rt>あいだ</rt></ruby>に、トイレ<ruby>掃除<rt>そうじ</rt></ruby>（20<ruby>分<rt>ふん</rt></ruby>）・<ruby>掃除機<rt>そうじき</rt></ruby>（25<ruby>分<rt>ふん</rt></ruby>）・タオルたたみ（15<ruby>分<rt>ふん</rt></ruby>）を<ruby>並行<rt>へいこう</rt></ruby>すると、<ruby>最短<rt>さいたん</rt></ruby><ruby>何分<rt>なんぷん</rt></ruby>で<ruby>終<rt>お</rt></ruby>わりますか？",
+            en: "Washer (40m) + Dryer (30m) run while you do Toilet (20m), Vacuum (25m), and Folding (15m) in parallel. Shortest total time?",
+            tl: "Washer (40m) + Dryer (30m) habang ginagawa ang Banyo (20m), Vacuum (25m), at Pagtutupi (15m). Pinakamaikling oras?"
+          },
+          options: [
+            { id: "A", is_correct: false, ja: "60分", ruby: "60<ruby>分<rt>ふん</rt></ruby>", en: "60 minutes", tl: "60 minuto" },
+            { id: "B", is_correct: true, ja: "70分", ruby: "70<ruby>分<rt>ふん</rt></ruby>", en: "70 minutes", tl: "70 minuto" },
+            { id: "C", is_correct: false, ja: "90分", ruby: "90<ruby>分<rt>ふん</rt></ruby>", en: "90 minutes", tl: "90 minuto" },
+            { id: "D", is_correct: false, ja: "130分", ruby: "130<ruby>分<rt>ふん</rt></ruby>", en: "130 minutes", tl: "130 minuto" }
+          ],
+          rationale: {
+            ja: "手作業の合計60分（20+25+15）は、洗濯機40分＋乾燥機30分＝70分の機械稼働時間内にすべて収まるため、最短70分です。",
+            ruby: "<ruby>手作業<rt>てさぎょう</rt></ruby>60<ruby>分<rt>ふん</rt></ruby>は<ruby>機械<rt>きかい</rt></ruby>70<ruby>分<rt>ふん</rt></ruby>の<ruby>中<rt>なか</rt></ruby>に<ruby>収<rt>おさ</rt></ruby>まるため<ruby>最短<rt>さいたん</rt></ruby>70<ruby>分<rt>ふん</rt></ruby>です。",
+            en: "60m of manual tasks fit completely inside the 70m machine cycle, so 70m total.",
+            tl: "Ang 60m na gawaing-kamay ay kasya sa 70m ng makina, kaya 70m lahat."
+          }
+        },
+        {
+          id: "ttc-004", category: "parallel_task",
+          timeline: { window: "3 Rooms Ventilation & Sheets", total: 105, segments: [
+            { label: "全室窓開け→A・B・Cシーツ交換(45m)", min: 45, type: "work" },
+            { label: "直列でやった場合の無駄時間 60m", min: 60, type: "free" }
+          ]},
+          scenario: {
+            ja: "3つの居室（A・B・C）のシーツ交換（各15分）と換気（窓を開けて20分放置）を行います。最も効率的な手順はどれですか？",
+            ruby: "3<ruby>部屋<rt>へや</rt></ruby>（A・B・C）のシーツ<ruby>交換<rt>こうかん</rt></ruby>（<ruby>各<rt>かく</rt></ruby>15<ruby>分<rt>ふん</rt></ruby>）と<ruby>換気<rt>かんき</rt></ruby>（20<ruby>分<rt>ふん</rt></ruby><ruby>放置<rt>ほうち</rt></ruby>）を<ruby>行<rt>おこな</rt></ruby>います。<ruby>最<rt>もっと</rt></ruby>も<ruby>効率的<rt>こうりつてき</rt></ruby>な<ruby>手順<rt>てじゅん</rt></ruby>はどれですか？",
+            en: "3 rooms (A, B, C) need Sheet Changes (15m each) and Ventilation (open window 20m). Most efficient order?",
+            tl: "3 kwarto (A, B, C) ang papalitan ng kobre-kama (15m bawat isa) at papahanginan (20m). Pinakamabilis na paraan?"
+          },
+          options: [
+            { id: "A", is_correct: false, ja: "A室の窓を開けて20分待ってからシーツ交換し、次にB室へ行く", ruby: "A<ruby>室<rt>しつ</rt></ruby>で20<ruby>分<rt>ふん</rt></ruby><ruby>待<rt>ま</rt></ruby>ってからシーツ<ruby>交換<rt>こうかん</rt></ruby>する", en: "Open A, wait 20m idly, change A, then move to B", tl: "Buksan ang A, maghintay 20m, palitan, saka B" },
+            { id: "B", is_correct: true, ja: "最初にA・B・C全室の窓を開け、順番にA→B→Cのシーツ交換をして最後に窓を閉める", ruby: "<ruby>最初<rt>さいしょ</rt></ruby>に<ruby>全室<rt>ぜんしつ</rt></ruby>の<ruby>窓<rt>まど</rt></ruby>を<ruby>開<rt>あ</rt></ruby>け、A→B→Cのシーツ<ruby>交換<rt>こうかん</rt></ruby>をして<ruby>最後<rt>さいご</rt></ruby>に<ruby>閉<rt>し</rt></ruby>める", en: "Open all windows first, change sheets A→B→C, then close windows", tl: "Buksan lahat ng bintana muna, magpalit A→B→C, saka isara" },
+            { id: "C", is_correct: false, ja: "全室のシーツ交換を終えてから、1部屋ずつ20分換気する", ruby: "シーツ<ruby>交換<rt>こうかん</rt></ruby>のあと1<ruby>部屋<rt>へや</rt></ruby>ずつ20<ruby>分<rt>ふん</rt></ruby><ruby>換気<rt>かんき</rt></ruby>する", en: "Change all sheets first, then ventilate 1 room at a time", tl: "Palitan muna lahat bago pahanginan nang isa-isa" },
+            { id: "D", is_correct: false, ja: "換気は省略してシーツ交換だけ行う", ruby: "<ruby>換気<rt>かんき</rt></ruby>は<ruby>省略<rt>しょうりゃく</rt></ruby>する", en: "Skip ventilation completely", tl: "Huwag nang magpahangin" }
+          ],
+          rationale: {
+            ja: "最初に全室の窓を開ければ、シーツ交換（計45分）の間に全室の換気が終わり、ホコリも外へ逃がせます。",
+            ruby: "<ruby>最初<rt>さいしょ</rt></ruby>に<ruby>窓<rt>まど</rt></ruby>を<ruby>開<rt>あ</rt></ruby>けると、シーツ<ruby>交換<rt>こうかん</rt></ruby>45<ruby>分<rt>ふん</rt></ruby>の<ruby>間<rt>あいだ</rt></ruby>に<ruby>換気<rt>かんき</rt></ruby>も<ruby>同時<rt>どうじ</rt></ruby>に<ruby>完了<rt>かんりょう</rt></ruby>します。",
+            en: "Opening all windows first ventilates all rooms simultaneously during the 45m sheet changes.",
+            tl: "Ang pagbubukas agad ng lahat ng bintana ay nagpapahangin habang nagpapalit ng kobre-kama."
+          }
+        },
+        {
+          id: "ttc-005", category: "reallocation",
+          timeline: { window: "09:00 - 12:00 (180 min)", total: 180, segments: [
+            { label: "済 30m", min: 30, type: "work" }, { label: "急な来客 20m", min: 20, type: "alert" },
+            { label: "残タスク150m → 130mに調整", min: 130, type: "fixed" }
+          ]},
+          scenario: {
+            ja: "180分枠で「掃除60分・洗濯50分・昼食準備70分」の予定中、急な来客対応で20分使いました。12:00までに終わらせる適切な調整はどれですか？",
+            ruby: "180<ruby>分<rt>ふん</rt></ruby>で「<ruby>掃除<rt>そうじ</rt></ruby>60<ruby>分<rt>ふん</rt></ruby>・<ruby>洗濯<rt>せんたく</rt></ruby>50<ruby>分<rt>ふん</rt></ruby>・<ruby>昼食<rt>ちゅうしょく</rt></ruby>70<ruby>分<rt>ふん</rt></ruby>」の<ruby>予定<rt>よてい</rt></ruby><ruby>中<rt>ちゅう</rt></ruby>、<ruby>来客<rt>らいきゃく</rt></ruby>で20<ruby>分<rt>ふん</rt></ruby><ruby>使<rt>つか</rt></ruby>いました。どう<ruby>調整<rt>ちょうせい</rt></ruby>しますか？",
+            en: "Planned Cleaning (60m), Laundry (50m), Lunch (70m) in 180m. An unexpected visitor took 20m. Best adjustment to finish by 12:00?",
+            tl: "Plano: Linis (60m), Laba (50m), Tanghalian (70m). May bisita nang 20m. Paano aayusin para matapos ng 12:00?"
+          },
+          options: [
+            { id: "A", is_correct: false, ja: "昼食準備を20分削って50分にする", ruby: "<ruby>昼食<rt>ちゅうしょく</rt></ruby><ruby>準備<rt>じゅんび</rt></ruby>を20<ruby>分<rt>ふん</rt></ruby><ruby>削<rt>けず</rt></ruby>る", en: "Cut 20m from Lunch Prep", tl: "Bawasan ng 20m ang Tanghalian" },
+            { id: "B", is_correct: true, ja: "掃除を20分削って40分（重点清掃）にし、昼食時間は守る", ruby: "<ruby>掃除<rt>そうじ</rt></ruby>を20<ruby>分<rt>ふん</rt></ruby><ruby>削<rt>けず</rt></ruby>り、<ruby>昼食<rt>ちゅうしょく</rt></ruby><ruby>時間<rt>じかん</rt></ruby>は<ruby>守<rt>まも</rt></ruby>る", en: "Trim 20m from Cleaning (40m focus) and protect Lunch", tl: "Bawasan ng 20m ang Paglilinis at ingatan ang Tanghalian" },
+            { id: "C", is_correct: false, ja: "予定は変えず12:20まで延長する", ruby: "12:20まで<ruby>延長<rt>えんちょう</rt></ruby>する", en: "Extend work past 12:20", tl: "Lumampas hanggang 12:20" },
+            { id: "D", is_correct: false, ja: "洗濯をすべて中止する", ruby: "<ruby>洗濯<rt>せんたく</rt></ruby>をすべて<ruby>中止<rt>ちゅうし</rt></ruby>する", en: "Cancel all Laundry", tl: "Itigil nang buo ang Paglalaba" }
+          ],
+          rationale: {
+            ja: "食事時間（12:00）と調理の安全性は最優先です。優先度の低い掃除を重点箇所に絞って20分短縮します。",
+            ruby: "<ruby>食事<rt>しょくじ</rt></ruby><ruby>時間<rt>じかん</rt></ruby>は<ruby>最優先<rt>さいゆうせん</rt></ruby>のため、<ruby>掃除<rt>そうじ</rt></ruby>を20<ruby>分<rt>ふん</rt></ruby><ruby>短縮<rt>たんしゅく</rt></ruby>します。",
+            en: "Protect meal deadlines and safety; trim 20m from cleaning.",
+            tl: "Protektahan ang oras ng pagkain; bawasan ng 20m ang paglilinis."
+          }
+        },
+        {
+          id: "ttc-006", category: "reallocation",
+          timeline: { window: "Bus Delay: 165 min left", total: 180, segments: [
+            { label: "遅延 -15m", min: 15, type: "alert" }, { label: "調理必須 45m", min: 45, type: "fixed" },
+            { label: "買物40+掃除50+洗濯45 (枠120m)", min: 120, type: "work" }
+          ]},
+          scenario: {
+            ja: "バス遅延で持ち時間が165分に減りました。昼食の調理（45分必須）は動かせません。「買い物40分・掃除50分・洗濯45分」のうち、どこを調整すべきですか？",
+            ruby: "バス<ruby>遅延<rt>ちえん</rt></ruby>で<ruby>持<rt>も</rt></ruby>ち<ruby>時間<rt>じかん</rt></ruby>が165<ruby>分<rt>ふん</rt></ruby>になりました。<ruby>調理<rt>ちょうり</rt></ruby>45<ruby>分<rt>ふん</rt></ruby>は<ruby>必須<rt>ひっす</rt></ruby>です。<ruby>買<rt>か</rt></ruby>い<ruby>物<rt>もの</rt></ruby>40・<ruby>掃除<rt>そうじ</rt></ruby>50・<ruby>洗濯<rt>せんたく</rt></ruby>45のどこを<ruby>調整<rt>ちょうせい</rt></ruby>しますか？",
+            en: "Bus delay leaves 165m. Cooking (45m) is fixed. Adjust Shopping (40m), Cleaning (50m), or Laundry (45m)?",
+            tl: "Naantala ang bus kaya 165m na lang. Ang Pagluluto (45m) ay fixed. Alin ang babawasan sa Pamimili (40m), Linis (50m), Laba (45m)?"
+          },
+          options: [
+            { id: "A", is_correct: false, ja: "調理を30分に短縮し、掃除は50分行う", ruby: "<ruby>調理<rt>ちょうり</rt></ruby>を30<ruby>分<rt>ふん</rt></ruby>に<ruby>短縮<rt>たんしゅく</rt></ruby>する", en: "Cut Cooking to 30m", tl: "Gawing 30m ang Pagluluto" },
+            { id: "B", is_correct: true, ja: "調理45分は守り、掃除を50分→35分に短縮する", ruby: "<ruby>調理<rt>ちょうり</rt></ruby>45<ruby>分<rt>ふん</rt></ruby>は<ruby>守<rt>まも</rt></ruby>り、<ruby>掃除<rt>そうじ</rt></ruby>を35<ruby>分<rt>ふん</rt></ruby>に<ruby>短縮<rt>たんしゅく</rt></ruby>する", en: "Keep Cooking 45m, trim Cleaning from 50m to 35m", tl: "Panatilihin ang 45m Pagluluto, bawasan ang Linis sa 35m" },
+            { id: "C", is_correct: false, ja: "買い物をやめて昼食抜きにする", ruby: "<ruby>昼食<rt>ちゅうしょく</rt></ruby><ruby>抜<rt>ぬ</rt></ruby>きにする", en: "Skip shopping and lunch", tl: "Huwag nang magpakain" },
+            { id: "D", is_correct: false, ja: "利用者に12:15まで昼食を我慢してもらう", ruby: "12:15まで<ruby>我慢<rt>がまん</rt></ruby>してもらう", en: "Delay resident's lunch to 12:15", tl: "Paghintayin ang residente hanggang 12:15" }
+          ],
+          rationale: {
+            ja: "食事時間と調理の安全性は削れません。掃除を50分から35分に短縮して15分の遅れを吸収します。",
+            ruby: "<ruby>調理<rt>ちょうり</rt></ruby>45<ruby>分<rt>ふん</rt></ruby>は<ruby>守<rt>まも</rt></ruby>り、<ruby>掃除<rt>そうじ</rt></ruby>を15<ruby>分<rt>ふん</rt></ruby><ruby>短縮<rt>たんしゅく</rt></ruby>します。",
+            en: "Keep 45m cooking intact and trim 15m from cleaning.",
+            tl: "Panatilihin ang 45m pagluluto at bawasan ng 15m ang paglilinis."
+          }
+        },
+        {
+          id: "ttc-007", category: "reallocation",
+          timeline: { window: "Remaining 95m vs 100m Tasks", total: 100, segments: [
+            { label: "服薬水分 15m", min: 15, type: "fixed" }, { label: "排泄介助 30m", min: 30, type: "fixed" },
+            { label: "床拭き 40m→25m", min: 40, type: "work" }, { label: "ゴミ 15m", min: 15, type: "alert" }
+          ]},
+          scenario: {
+            ja: "前の介助が押し、残り95分に対して「服薬・水分（15分）」「排泄介助（30分）」「床の拭き掃除（40分）」「ゴミ出し（15分）」（計100分）が残っています。安全な判断はどれですか？",
+            ruby: "<ruby>残<rt>のこ</rt></ruby>り95<ruby>分<rt>ふん</rt></ruby>に<ruby>対<rt>たい</rt></ruby>し、<ruby>服薬<rt>ふくやく</rt></ruby><ruby>水分<rt>すいぶん</rt></ruby>15・<ruby>排泄<rt>はいせつ</rt></ruby>30・<ruby>床拭<rt>ゆかふ</rt></ruby>き40・ゴミ15（<ruby>計<rt>けい</rt></ruby>100<ruby>分<rt>ふん</rt></ruby>）が<ruby>残<rt>のこ</rt></ruby>っています。<ruby>安全<rt>あんぜん</rt></ruby>な<ruby>判断<rt>はんだん</rt></ruby>はどれですか？",
+            en: "95m left for 100m of tasks: Meds/Water (15m), Toileting (30m), Floor Mopping (40m), Trash (15m). Safest decision?",
+            tl: "95m na lang para sa 100m na gawain: Gamot/Tubig (15m), Banyo (30m), Lampaso (40m), Basura (15m). Pinakaligtas na pasya?"
+          },
+          options: [
+            { id: "A", is_correct: false, ja: "排泄介助を急いで15分で済ませ、床拭きを40分やる", ruby: "<ruby>排泄<rt>はいせつ</rt></ruby><ruby>介助<rt>かいじょ</rt></ruby>を15<ruby>分<rt>ふん</rt></ruby>に<ruby>急<rt>いそ</rt></ruby>ぐ", en: "Rush Toileting in 15m", tl: "Madaliin ang Banyo sa 15m" },
+            { id: "B", is_correct: false, ja: "服薬と水分補給は次回に回す", ruby: "<ruby>服薬<rt>ふくやく</rt></ruby>と<ruby>水分<rt>すいぶん</rt></ruby>を<ruby>次回<rt>じかい</rt></ruby>に<ruby>回<rt>まわ</rt></ruby>す", en: "Skip Meds & Hydration", tl: "Ipagpaliban ang Gamot at Tubig" },
+            { id: "C", is_correct: true, ja: "服薬・水分（15分）と排泄介助（30分）は削らず、床拭きを40分→25分（汚れ箇所のみ）に短縮する", ruby: "<ruby>服薬<rt>ふくやく</rt></ruby>・<ruby>排泄<rt>はいせつ</rt></ruby>は<ruby>削<rt>けず</rt></ruby>らず、<ruby>床拭<rt>ゆかふ</rt></ruby>きを25<ruby>分<rt>ふん</rt></ruby>に<ruby>短縮<rt>たんしゅく</rt></ruby>する", en: "Protect Meds (15m) & Toileting (30m); spot-mop floor in 25m", tl: "Ingatan ang Gamot at Banyo; bawasan ang lampaso sa 25m" },
+            { id: "D", is_correct: false, ja: "すべての介助を急いで95分に詰め込む", ruby: "すべての<ruby>介助<rt>かいじょ</rt></ruby>を<ruby>急<rt>いそ</rt></ruby>ぐ", en: "Rush all care tasks", tl: "Madaliin lahat ng pag-aalaga" }
+          ],
+          rationale: {
+            ja: "身体介護（服薬・水分・排泄）を急ぐと転倒や誤嚥につながります。床拭きを汚れ箇所に絞って25分にすれば安全に時間内に収まります。",
+            ruby: "<ruby>身体<rt>しんたい</rt></ruby><ruby>介護<rt>かいご</rt></ruby>は<ruby>急<rt>いそ</rt></ruby>がず、<ruby>床拭<rt>ゆかふ</rt></ruby>きを25<ruby>分<rt>ふん</rt></ruby>に<ruby>短縮<rt>たんしゅく</rt></ruby>します。",
+            en: "Never rush direct care; spot-mop the floor in 25m to stay safe.",
+            tl: "Huwag madaliin ang pag-aalaga; bawasan ang lampaso sa 25m."
+          }
+        },
+        {
+          id: "ttc-008", category: "triage",
+          timeline: { window: "Simultaneous Emergency Triage", total: 100, segments: [
+            { label: "①人命・転倒防止", min: 34, type: "alert" }, { label: "②火の元停止", min: 33, type: "fixed" }, { label: "③来客応対", min: 33, type: "work" }
+          ]},
+          scenario: {
+            ja: "コンロでお湯を沸かしている最中に玄関のチャイムが鳴り、同時に利用者が立ち上がってふらついています。正しい行動の順番はどれですか？",
+            ruby: "コンロの<ruby>火<rt>ひ</rt></ruby>・<ruby>玄関<rt>げんかん</rt></ruby>チャイム・<ruby>利用者<rt>りようしゃ</rt></ruby>のふらつきが<ruby>同時<rt>どうじ</rt></ruby>に<ruby>起<rt>お</rt></ruby>きました。<ruby>正<rt>ただ</rt></ruby>しい<ruby>順番<rt>じゅんばん</rt></ruby>はどれですか？",
+            en: "Stove is on, doorbell rings, and resident stands up unsteadily at the same time. Correct action order?",
+            tl: "May apoy sa kalan, tumunog ang doorbell, at sumusuray ang residente. Tamang pagkakasunod-sunod?"
+          },
+          options: [
+            { id: "A", is_correct: false, ja: "①コンロの火を止める → ②利用者を支える → ③玄関応対", ruby: "①<ruby>火<rt>ひ</rt></ruby>を<ruby>止<rt>と</rt></ruby>める → ②<ruby>利用者<rt>りようしゃ</rt></ruby>を<ruby>支<rt>ささ</rt></ruby>える → ③<ruby>玄関<rt>げんかん</rt></ruby>", en: "1. Stove → 2. Resident → 3. Door", tl: "1. Kalan → 2. Residente → 3. Pinto" },
+            { id: "B", is_correct: true, ja: "①利用者の転倒防止・安全確保 → ②コンロの火を止める → ③玄関応対", ruby: "①<ruby>利用者<rt>りようしゃ</rt></ruby>の<ruby>転倒<rt>てんとう</rt></ruby><ruby>防止<rt>ぼうし</rt></ruby> → ②<ruby>火<rt>ひ</rt></ruby>を<ruby>止<rt>と</rt></ruby>める → ③<ruby>玄関<rt>げんかん</rt></ruby>", en: "1. Prevent resident's fall → 2. Turn off stove → 3. Door", tl: "1. Pigilan ang pagkatumba → 2. Patayin ang kalan → 3. Pinto" },
+            { id: "C", is_correct: false, ja: "①玄関に出て待ってもらう → ②火を止める → ③利用者を支える", ruby: "①<ruby>玄関<rt>げんかん</rt></ruby> → ②<ruby>火<rt>ひ</rt></ruby>を<ruby>止<rt>と</rt></ruby>める → ③<ruby>利用者<rt>りようしゃ</rt></ruby>", en: "1. Door → 2. Stove → 3. Resident", tl: "1. Pinto → 2. Kalan → 3. Residente" },
+            { id: "D", is_correct: false, ja: "①遠くから声だけかけて先に玄関へ行く", ruby: "<ruby>声<rt>こえ</rt></ruby>だけかけて<ruby>玄関<rt>げんかん</rt></ruby>へ<ruby>行<rt>い</rt></ruby>く", en: "Call from afar and answer door first", tl: "Sumigaw mula sa malayo at buksan ang pinto" }
+          ],
+          rationale: {
+            ja: "トリアージの基本は「①人命・転倒防止 → ②火の元 → ③来客応対」です。目の前の転倒リスクを最優先で防ぎます。",
+            ruby: "「①<ruby>人命<rt>じんめい</rt></ruby>・<ruby>転倒<rt>てんとう</rt></ruby><ruby>防止<rt>ぼうし</rt></ruby> → ②<ruby>火<rt>ひ</rt></ruby>の<ruby>元<rt>もと</rt></ruby> → ③<ruby>来客<rt>らいきゃく</rt></ruby>」の<ruby>順<rt>じゅん</rt></ruby>です。",
+            en: "Priority: 1. Immediate life/fall safety → 2. Fire hazard → 3. Visitor.",
+            tl: "Prayoridad: 1. Kaligtasan sa pagkatumba → 2. Kalan → 3. Bisita."
+          }
+        },
+        {
+          id: "ttc-009", category: "triage",
+          timeline: { window: "Power Outage 15m Recovery", total: 90, segments: [
+            { label: "掃除機 10m", min: 10, type: "work" }, { label: "停電15m(無電源作業へ)", min: 15, type: "alert" },
+            { label: "復旧後：洗濯機+掃除+アイロン", min: 65, type: "fixed" }
+          ]},
+          scenario: {
+            ja: "掃除機→洗濯機→アイロンの予定中、開始10分でブレーカーが落ち、復旧に15分かかると分かりました。遅れを最小限にする行動はどれですか？",
+            ruby: "<ruby>開始<rt>かいし</rt></ruby>10<ruby>分<rt>ふん</rt></ruby>でブレーカーが<ruby>落<rt>お</rt></ruby>ち、<ruby>復旧<rt>ふっきゅう</rt></ruby>に15<ruby>分<rt>ふん</rt></ruby>かかります。<ruby>遅<rt>おく</rt></ruby>れを<ruby>最小限<rt>さいしょうげん</rt></ruby>にする<ruby>行動<rt>こうどう</rt></ruby>はどれですか？",
+            en: "Breaker trips after 10m; power recovery takes 15m. Best action to minimize delay?",
+            tl: "Nag-brownout (breaker) pagkatapos ng 10m; 15m bago bumalik. Paano mababawasan ang delay?"
+          },
+          options: [
+            { id: "A", is_correct: false, ja: "復旧するまで15分間その場で待機する", ruby: "15<ruby>分間<rt>ふんかん</rt></ruby>その<ruby>場<rt>ば</rt></ruby>で<ruby>待機<rt>たいき</rt></ruby>する", en: "Wait idly for 15m", tl: "Maghintay nang walang ginagawa" },
+            { id: "B", is_correct: true, ja: "安全確認後、復旧を待つ15分の間に「洗濯物の仕分け・整理・換気」など電気を使わない作業を先に済ませる", ruby: "<ruby>安全<rt>あんぜん</rt></ruby><ruby>確認後<rt>かくにんご</rt></ruby>、<ruby>電気<rt>でんき</rt></ruby>を<ruby>使<rt>つか</rt></ruby>わない<ruby>作業<rt>さぎょう</rt></ruby>（<ruby>仕分<rt>しわ</rt></ruby>け・<ruby>整理<rt>せいり</rt></ruby>・<ruby>換気<rt>かんき</rt></ruby>）を<ruby>先<rt>さき</rt></ruby>に<ruby>済<rt>す</rt></ruby>ませる", en: "Verify safety, then do non-electric tasks (sorting, tidying, ventilation) during the 15m", tl: "Tiyakin ang kaligtasan, saka gawin ang walang kuryenteng trabaho sa 15m" },
+            { id: "C", is_correct: false, ja: "残りの作業をすべて中止して帰宅する", ruby: "すべて<ruby>中止<rt>ちゅうし</rt></ruby>して<ruby>帰宅<rt>きたく</rt></ruby>する", en: "Cancel all tasks and go home", tl: "Itigil lahat at umuwi" },
+            { id: "D", is_correct: false, ja: "原因を調べずに何度もブレーカーを入れ直す", ruby: "<ruby>何度<rt>なんど</rt></ruby>もブレーカーを<ruby>入<rt>い</rt></ruby>れ<ruby>直<rt>なお</rt></ruby>す", en: "Keep flipping the breaker repeatedly", tl: "Paulit-ulit na ibalik ang breaker" }
+          ],
+          rationale: {
+            ja: "安全確認後、停電中の15分間に無電源でできる準備・整理を先に行うことで時間ロスを防ぎます。",
+            ruby: "<ruby>電気<rt>でんき</rt></ruby>を<ruby>使<rt>つか</rt></ruby>わない<ruby>作業<rt>さぎょう</rt></ruby>へ<ruby>即座<rt>そくざ</rt></ruby>に<ruby>切<rt>き</rt></ruby>り<ruby>替<rt>か</rt></ruby>えてロスを<ruby>防<rt>ふせ</rt></ruby>ぎます。",
+            en: "Switch immediately to non-electric tasks after checking safety.",
+            tl: "Lumipat agad sa gawaing hindi kailangan ng kuryente."
+          }
+        },
+        {
+          id: "ttc-010", category: "triage",
+          timeline: { window: "Deficit 20m: What to Defer?", total: 50, segments: [
+            { label: "①生鮮冷蔵 5m", min: 5, type: "fixed" }, { label: "②服薬水分 10m", min: 10, type: "alert" },
+            { label: "③窓拭き 20m(次回)", min: 20, type: "free" }, { label: "④玄関水拭き 15m(次回)", min: 15, type: "free" }
+          ]},
+          scenario: {
+            ja: "どうしても時間が20分足りません。残タスク①生鮮食品の冷蔵庫収納（5分）、②服薬確認と水分補給（10分）、③窓ガラス拭き（20分）、④玄関水拭き（15分）のうち、「報告して次回に回す作業」の組み合わせはどれですか？",
+            ruby: "<ruby>時間<rt>じかん</rt></ruby>が20<ruby>分<rt>ふん</rt></ruby><ruby>足<rt>た</rt></ruby>りません。①<ruby>生鮮<rt>せいせん</rt></ruby><ruby>冷蔵<rt>れいぞう</rt></ruby>5・②<ruby>服薬<rt>ふくやく</rt></ruby><ruby>水分<rt>すいぶん</rt></ruby>10・③<ruby>窓拭<rt>まどふ</rt></ruby>き20・④<ruby>玄関<rt>げんかん</rt></ruby>15のうち、<ruby>次回<rt>じかい</rt></ruby>に<ruby>回<rt>まわ</rt></ruby>すものはどれですか？",
+            en: "20m short. Tasks: (1) Refrigerate fresh food (5m), (2) Meds/Water (10m), (3) Window wipe (20m), (4) Entrance mop (15m). Which to defer?",
+            tl: "Kulang ng 20m. (1) Pagkain sa ref (5m), (2) Gamot/Tubig (10m), (3) Punas bintana (20m), (4) Lampaso pasukan (15m). Alin ang ipagpapaliban?"
+          },
+          options: [
+            { id: "A", is_correct: false, ja: "①生鮮食品の収納 と ②服薬確認・水分補給", ruby: "①<ruby>生鮮<rt>せいせん</rt></ruby><ruby>収納<rt>しゅうのう</rt></ruby> と ②<ruby>服薬<rt>ふくやく</rt></ruby>・<ruby>水分<rt>すいぶん</rt></ruby>", en: "(1) Fresh food & (2) Meds/Water", tl: "(1) Pagkain at (2) Gamot/Tubig" },
+            { id: "B", is_correct: false, ja: "②服薬確認・水分補給 と ③窓ガラス拭き", ruby: "②<ruby>服薬<rt>ふくやく</rt></ruby>・<ruby>水分<rt>すいぶん</rt></ruby> と ③<ruby>窓拭<rt>まどふ</rt></ruby>き", en: "(2) Meds/Water & (3) Windows", tl: "(2) Gamot/Tubig at (3) Bintana" },
+            { id: "C", is_correct: true, ja: "③窓ガラス拭き と ④玄関水拭き（①食品衛生と②健康管理を死守する）", ruby: "③<ruby>窓拭<rt>まどふ</rt></ruby>き と ④<ruby>玄関<rt>げんかん</rt></ruby><ruby>水拭<rt>みずぶ</rt></ruby>き（①②を<ruby>死守<rt>ししゅ</rt></ruby>）", en: "(3) Windows & (4) Entrance mop (protect food & health)", tl: "(3) Bintana at (4) Pasukan (ingatan ang pagkain at gamot)" },
+            { id: "D", is_correct: false, ja: "①生鮮食品の収納 と ④玄関水拭き", ruby: "①<ruby>生鮮<rt>せいせん</rt></ruby><ruby>収納<rt>しゅうのう</rt></ruby> と ④<ruby>玄関<rt>げんかん</rt></ruby><ruby>水拭<rt>みずぶ</rt></ruby>き", en: "(1) Fresh food & (4) Entrance mop", tl: "(1) Pagkain at (4) Pasukan" }
+          ],
+          rationale: {
+            ja: "①生鮮放置は食中毒、②服薬・水分省略は健康被害に直結します。美観に関わる③窓拭きと④玄関水拭きを報告のうえ次回へ回します。",
+            ruby: "<ruby>食中毒<rt>しょくちゅうどく</rt></ruby>と<ruby>健康<rt>けんこう</rt></ruby><ruby>被害<rt>ひがい</rt></ruby>を<ruby>防<rt>ふせ</rt></ruby>ぐため、③<ruby>窓拭<rt>まどふ</rt></ruby>きと④<ruby>玄関<rt>げんかん</rt></ruby>を<ruby>次回<rt>じかい</rt></ruby>へ<ruby>回<rt>まわ</rt></ruby>します。",
+            en: "Defer window and entrance cleaning; never skip fresh food storage or meds/hydration.",
+            tl: "Ipagpaliban ang bintana at pasukan; huwag laktawan ang pagkain at gamot."
+          }
+        }
+      ]
+    };
+  </script>
+
+  <script>
+/*! LIWA-SIG v1 — Yoshida EdTech Works 共通モジュール
+ *
+ * 用途: 管理者用テキストの「改変の抑止・確認の目安」となる署名の生成と検証。
+ * 注意: 暗号学的な改ざん防止ではありません（ソルトとアルゴリズムはHTML内にあります）。
+ *
+ * 使い方:
+ *   各アプリ（単一HTML）では、このファイルの内容を <script> 内にそのまま貼り込む。
+ *   verify.html でも同じ内容を貼り込む。外部読み込み・外部通信・保存は一切しない。
+ *
+ *   var text = LiwaSig.buildAdminText(session);   // 管理者用テキスト全文
+ *   var r    = LiwaSig.verify(pastedText);        // 検証（verify.html 用）
+ *
+ * 仕様: LIWA-SIG v1 署名仕様書（Phase 1）
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) { module.exports = factory(); }
+  else { root.LiwaSig = factory(); }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var VERSION = 'v1';
+  var SALT = 'YOSHIDA_EDTECH_SALT_2026';
+  var MAX_FIELD = 40;
+  var NOTE = '※本テキストの数値・文字を改変すると署名の確認で不一致になります（改変の抑止・確認の目安であり、暗号学的な改ざん防止ではありません）。';
+  var RULE = '========================================';
+
+  var RE_UINT = /^(0|[1-9][0-9]*)$/;
+  var RE_APPID = /^[a-z0-9-]+$/;
+  var RE_APPVER = /^[0-9A-Za-z._-]+$/;
+  var RE_SID = /^[0-9A-Za-z_-]+$/;
+  var RE_TS = /^[0-9]{12}[+-][0-9]{4}$/;
+  var RE_DUR = /^[0-9]+\.[0-9]$/;
+  var RE_SPD = /^[0-9]+\.[0-9]{2}$/;
+  var RE_RES = /^[0-9A-Za-z._-]*$/;
+  var RE_SIG = /^\[LIWA-SIG: ([0-9A-F]{8})\]$/;
+
+  /* ---------- アプリ登録表（部名・判定ラベル規則） ---------- */
+  var registry = {
+    'shiji-rikai-test': {
+      title: '指示理解・実行力診断テスト',
+      parts: [
+        { label: '第1部 現場語彙・聞き取り', max: 5 },
+        { label: '第2部 連続指示の保持', max: 5 },
+        { label: '第3部 時間・条件・優先順位', max: 5 },
+        { label: '第4部 別作業を挟んだ後の記憶', max: 5 }
+      ],
+      // TODO: アプリ本体の判定ラベル規則に合わせて差し替えること（仮置き）
+      judge: function (score, max) { return '判定ラベル未設定'; }
+    },
+    'time-triage-check': {
+      title: '時間配分・イレギュラー対応チェック',
+      parts: [
+        { label: 'A. 残り時間・逆算計算', max: 2 },
+        { label: 'B. 並行作業・スキマ活用', max: 2 },
+        { label: 'C. 突発遅延・時間再配分', max: 3 },
+        { label: 'D. 緊急時の優先順位', max: 3 }
+      ],
+      judge: function (score, max) {
+        var r = max > 0 ? (score / max) * 100 : 0;
+        if (r >= 90) return 'S判定（即戦力・リーダー候補）';
+        if (r >= 70) return 'A判定（現場合格水準）';
+        if (r >= 50) return 'B判定（要指導・フォロー必要）';
+        return 'C判定（再訓練推奨）';
+      }
+    }
+  };
+
+  /* ---------- ハッシュ（32bit FNV-1a / UTF-8 / 8桁大文字16進） ---------- */
+  function hash(str) {
+    var bytes = new TextEncoder().encode(str);
+    var h = 0x811c9dc5;
+    for (var i = 0; i < bytes.length; i++) {
+      h ^= bytes[i];
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return ('00000000' + h.toString(16).toUpperCase()).slice(-8);
+  }
+
+  function sign(line) {
+    return '[LIWA-SIG: ' + hash(line + '|' + SALT) + ']';
+  }
+
+  /* ---------- 整形 ---------- */
+  function sanitizeField(s) {
+    s = String(s == null ? '' : s).normalize('NFC');
+    s = s.replace(/[\u0000-\u001F\u007F-\u009F|]/g, '');
+    s = s.replace(/\s+/g, ' ').trim();
+    s = Array.from(s).slice(0, MAX_FIELD).join('').trim();
+    return s === '' ? '-' : s;
+  }
+
+  function pad(n, w) {
+    var s = String(n);
+    while (s.length < w) s = '0' + s;
+    return s;
+  }
+
+  function formatTimestamp(d) {
+    var off = -d.getTimezoneOffset();
+    var sign = off >= 0 ? '+' : '-';
+    off = Math.abs(off);
+    return pad(d.getFullYear(), 4) + pad(d.getMonth() + 1, 2) + pad(d.getDate(), 2) +
+      pad(d.getHours(), 2) + pad(d.getMinutes(), 2) +
+      sign + pad(Math.floor(off / 60), 2) + pad(off % 60, 2);
+  }
+
+  function fixed(n, k, name) {
+    var v = typeof n === 'string' ? parseFloat(n) : Number(n);
+    if (!isFinite(v) || v < 0) throw new Error(name + ' が不正です');
+    return v.toFixed(k);
+  }
+
+  function uint(n, name) {
+    var v = Number(n);
+    if (!isFinite(v) || v < 0 || Math.floor(v) !== v) throw new Error(name + ' が不正です');
+    return String(v);
+  }
+
+  /* ---------- LIWA-DATA 行の生成 ---------- */
+  function buildDataLine(s) {
+    if (s.mode !== 'practice' && s.mode !== 'production') throw new Error('mode が不正です');
+    if (!RE_APPID.test(String(s.appId))) throw new Error('appId が不正です');
+    if (!RE_APPVER.test(String(s.appVersion))) throw new Error('appVersion が不正です');
+    if (!RE_SID.test(String(s.sessionId))) throw new Error('sessionId が不正です');
+    if (!RE_TS.test(String(s.timestamp))) throw new Error('timestamp が不正です');
+    var reserved = String(s.reserved == null ? '' : s.reserved);
+    if (!RE_RES.test(reserved)) throw new Error('reserved が不正です');
+
+    var parts = s.partScores;
+    if (!Array.isArray(parts) || !parts.length) throw new Error('partScores が不正です');
+    var total = 0;
+    var partStr = parts.map(function (p) { var v = uint(p, 'partScores'); total += Number(v); return v; }).join(',');
+    if (s.totalScore !== undefined && Number(s.totalScore) !== total) throw new Error('totalScore が部別得点の合計と一致しません');
+
+    var qs = s.questions;
+    if (!Array.isArray(qs) || !qs.length) throw new Error('questions が不正です');
+    var qStr = qs.map(function (q) {
+      return [
+        uint(q.qIndex, 'qIndex'),
+        uint(q.part, 'part'),
+        fixed(q.durationSec, 1, 'durationSec'),
+        uint(q.changeCount, 'changeCount'),
+        uint(q.audioPlayCount, 'audioPlayCount'),
+        (q.speeds || []).map(function (x) { return fixed(x, 2, 'speeds'); }).join('/'),
+        q.isCorrect ? '1' : '0'
+      ].join(',');
+    }).join(';');
+
+    return [
+      'LIWA-DATA', VERSION,
+      String(s.appId), String(s.appVersion), String(s.sessionId), String(s.timestamp),
+      s.mode, fixed(s.initialSpeed, 2, 'initialSpeed'),
+      sanitizeField(s.praName), sanitizeField(s.proctorId), sanitizeField(s.candidateId),
+      String(total), uint(s.maxScore, 'maxScore'), partStr,
+      fixed(s.totalDurationSec, 1, 'totalDurationSec'), uint(s.langToggleCount, 'langToggleCount'),
+      reserved, 'Q:' + qStr
+    ].join('|');
+  }
+
+  /* ---------- LIWA-DATA 行の解析（正規形チェック付き） ---------- */
+  function parseDataLine(line) {
+    function fail(msg) { return { ok: false, error: msg }; }
+    var f = String(line).split('|');
+    if (f.length !== 18) return fail('項目数が18ではありません');
+    if (f[0] !== 'LIWA-DATA') return fail('識別子が不正です');
+    if (f[1] !== VERSION) return fail('未対応の仕様バージョンです: ' + f[1]);
+    if (!RE_APPID.test(f[2]) || !RE_APPVER.test(f[3]) || !RE_SID.test(f[4]) || !RE_TS.test(f[5])) return fail('基本項目の書式が不正です');
+    if (f[6] !== 'practice' && f[6] !== 'production') return fail('mode が不正です');
+    if (!RE_SPD.test(f[7])) return fail('初期速度の書式が不正です');
+    if (!RE_UINT.test(f[11]) || !RE_UINT.test(f[12])) return fail('得点の書式が不正です');
+    var parts = f[13].split(',');
+    for (var i = 0; i < parts.length; i++) { if (!RE_UINT.test(parts[i])) return fail('部別得点の書式が不正です'); }
+    if (!RE_DUR.test(f[14])) return fail('総所要時間の書式が不正です');
+    if (!RE_UINT.test(f[15])) return fail('切替回数の書式が不正です');
+    if (!RE_RES.test(f[16])) return fail('予備項目の書式が不正です');
+    if (f[17].slice(0, 2) !== 'Q:') return fail('設問ログの書式が不正です');
+
+    var qs = [];
+    var entries = f[17].slice(2).split(';');
+    for (var j = 0; j < entries.length; j++) {
+      var e = entries[j].split(',');
+      if (e.length !== 7) return fail('設問ログの項目数が不正です（' + (j + 1) + '件目）');
+      if (!RE_UINT.test(e[0]) || !RE_UINT.test(e[1]) || !RE_DUR.test(e[2]) || !RE_UINT.test(e[3]) || !RE_UINT.test(e[4]) || (e[6] !== '0' && e[6] !== '1')) {
+        return fail('設問ログの書式が不正です（' + (j + 1) + '件目）');
+      }
+      var sp = [];
+      if (e[5] !== '') {
+        var sv = e[5].split('/');
+        for (var k = 0; k < sv.length; k++) {
+          if (!RE_SPD.test(sv[k])) return fail('再生速度の書式が不正です（' + (j + 1) + '件目）');
+          sp.push(parseFloat(sv[k]));
+        }
+      }
+      qs.push({
+        qIndex: Number(e[0]), part: Number(e[1]), durationSec: parseFloat(e[2]),
+        changeCount: Number(e[3]), audioPlayCount: Number(e[4]), speeds: sp, isCorrect: e[6] === '1'
+      });
+    }
+
+    var data = {
+      appId: f[2], appVersion: f[3], sessionId: f[4], timestamp: f[5], mode: f[6],
+      initialSpeed: parseFloat(f[7]), praName: f[8], proctorId: f[9], candidateId: f[10],
+      totalScore: Number(f[11]), maxScore: Number(f[12]),
+      partScores: parts.map(Number), totalDurationSec: parseFloat(f[14]),
+      langToggleCount: Number(f[15]), reserved: f[16], questions: qs
+    };
+
+    var rebuilt;
+    try { rebuilt = buildDataLine(data); } catch (err) { return fail(err.message); }
+    if (rebuilt !== String(line)) return fail('正規形ではありません（数値の桁・空白・文字の整形が仕様と異なります）');
+    return { ok: true, data: data };
+  }
+
+  /* ---------- 管理者用テキストの生成（DATA行から完全再生成） ---------- */
+  function pct(a, b) { return b > 0 ? Math.round(a / b * 100) : 0; }
+
+  function renderText(line, appDef) {
+    var p = parseDataLine(line);
+    if (!p.ok) throw new Error(p.error);
+    var d = p.data;
+    if (!appDef || !appDef.parts || appDef.parts.length !== d.partScores.length) {
+      throw new Error('部の数がアプリ登録表と一致しません');
+    }
+
+    var ts = d.timestamp;
+    var when = ts.slice(0, 4) + '-' + ts.slice(4, 6) + '-' + ts.slice(6, 8) + ' ' + ts.slice(8, 10) + ':' + ts.slice(10, 12);
+    var modeLabel = d.mode === 'production' ? '本番モード' : '練習モード';
+
+    var sec = Math.round(d.totalDurationSec);
+    var avg = (d.totalDurationSec / d.questions.length).toFixed(1);
+
+    var totalChange = 0, totalAudio = 0, maxChange = 0, maxQ = 0, speeds = [];
+    d.questions.forEach(function (q) {
+      totalChange += q.changeCount;
+      totalAudio += q.audioPlayCount;
+      if (q.changeCount > maxChange || (q.changeCount === maxChange && maxChange > 0 && q.qIndex < maxQ)) {
+        maxChange = q.changeCount; maxQ = q.qIndex;
+      }
+      q.speeds.forEach(function (x) {
+        var t = x.toFixed(2) + 'x';
+        if (speeds.indexOf(t) < 0) speeds.push(t);
+      });
+    });
+
+    var L = [];
+    L.push(RULE);
+    L.push('Yoshida EdTech Works 診断結果サマリー');
+    L.push(RULE);
+    L.push('[基本情報]');
+    L.push('セッションID: #' + d.sessionId);
+    L.push('実施機関(PRA): ' + d.praName + ' / 立会: ' + d.proctorId);
+    L.push('受験者ID: ' + d.candidateId);
+    L.push('実施日時: ' + when + ' (' + modeLabel + ' / 初期速度: ' + d.initialSpeed.toFixed(2) + 'x)');
+    L.push('');
+    L.push('[総合スコア]');
+    L.push('総合: ' + d.totalScore + '/' + d.maxScore + ' (' + pct(d.totalScore, d.maxScore) + '%) - ' + appDef.judge(d.totalScore, d.maxScore, d));
+    appDef.parts.forEach(function (part, i) {
+      L.push('- ' + part.label + ': ' + d.partScores[i] + '/' + part.max + ' (' + pct(d.partScores[i], part.max) + '%)');
+    });
+    L.push('');
+    L.push('[操作記録 (LIWA Telemetry)]');
+    L.push('- 総所要時間: ' + Math.floor(sec / 60) + '分' + (sec % 60) + '秒 (' + sec + '秒 / 平均 ' + avg + '秒/問)');
+    L.push('- 選択肢変更回数: 計' + totalChange + '回 (最多: ' + (maxChange > 0 ? 'Q' + maxQ + 'で' + maxChange + '回' : 'なし') + ')');
+    L.push('- 音声再生回数: 計' + totalAudio + '回 (再生速度: ' + (speeds.length ? speeds.join(', ') : 'なし') + ')');
+    L.push('- 言語/ふりがな切替回数: ' + d.langToggleCount + '回');
+    L.push('');
+    L.push('[LIWA-DATA]');
+    L.push(line);
+    L.push(sign(line));
+    L.push(NOTE);
+    L.push(RULE);
+    return L.join('\n');
+  }
+
+  function buildAdminText(session, appDef) {
+    var def = appDef || registry[session.appId];
+    if (!def) throw new Error('未登録の app_id です: ' + session.appId);
+    var s = {};
+    for (var k in session) { if (Object.prototype.hasOwnProperty.call(session, k)) s[k] = session[k]; }
+    if (s.maxScore === undefined) {
+      s.maxScore = def.parts.reduce(function (a, p) { return a + p.max; }, 0);
+    }
+    return renderText(buildDataLine(s), def);
+  }
+
+  /* ---------- 検証 ---------- */
+  function normalizeLines(text) {
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n').map(function (l) { return l.replace(/\s+$/, ''); });
+    while (lines.length && lines[0] === '') lines.shift();
+    while (lines.length && lines[lines.length - 1] === '') lines.pop();
+    return lines;
+  }
+
+  // status: ok / sig_only_ok / sig_mismatch / display_mismatch / format_error / unregistered
+  function verify(text, reg) {
+    reg = reg || registry;
+    var lines = normalizeLines(text);
+    var dataLines = [], sigLines = [];
+    lines.forEach(function (l) {
+      var t = l.trim();
+      if (t.indexOf('LIWA-DATA|') === 0) dataLines.push(t);
+      else if (RE_SIG.test(t)) sigLines.push(RE_SIG.exec(t)[1]);
+    });
+    if (dataLines.length !== 1 || sigLines.length !== 1) {
+      return { status: 'format_error', message: 'LIWA-DATA行とLIWA-SIG行が1つずつ見つかりません' };
+    }
+    var line = dataLines[0];
+    var expected = hash(line + '|' + SALT);
+    var given = sigLines[0];
+    if (expected !== given) {
+      return { status: 'sig_mismatch', sigGiven: given, sigExpected: expected, message: '署名が一致しません（データ行が改変されている可能性があります）' };
+    }
+    var p = parseDataLine(line);
+    if (!p.ok) return { status: 'format_error', sigOk: true, message: p.error };
+    var def = reg[p.data.appId];
+    if (!def) {
+      return { status: 'unregistered', sigOk: true, appId: p.data.appId, message: '署名は一致しましたが、app_id がこの検証ページに登録されていないため、表示内容の突き合わせはできません' };
+    }
+    var nonEmpty = lines.filter(function (l) { return l.trim() !== ''; });
+    if (nonEmpty.length <= 2) {
+      return { status: 'sig_only_ok', sigOk: true, appId: p.data.appId, message: '署名は一致しました（データ行と署名行のみ。表示内容の突き合わせは行っていません）' };
+    }
+    var expectedLines;
+    try { expectedLines = renderText(line, def).split('\n'); }
+    catch (err) { return { status: 'format_error', sigOk: true, message: err.message }; }
+
+    var diffs = [];
+    var n = Math.max(lines.length, expectedLines.length);
+    for (var i = 0; i < n; i++) {
+      var a = i < lines.length ? lines[i] : '(行なし)';
+      var b = i < expectedLines.length ? expectedLines[i] : '(行なし)';
+      if (a !== b) diffs.push({ line: i + 1, expected: b, actual: a });
+    }
+    if (diffs.length) {
+      return { status: 'display_mismatch', sigOk: true, appId: p.data.appId, diffs: diffs, message: '署名は一致しましたが、表示部分がデータ行から再生成した内容と異なります' };
+    }
+    return { status: 'ok', sigOk: true, appId: p.data.appId, message: '一致しました（改変の抑止・確認の目安です。暗号学的な改ざん防止ではありません）' };
+  }
+
+  return {
+    VERSION: VERSION,
+    registry: registry,
+    hash: hash,
+    sign: sign,
+    sanitizeField: sanitizeField,
+    formatTimestamp: formatTimestamp,
+    buildDataLine: buildDataLine,
+    parseDataLine: parseDataLine,
+    renderText: renderText,
+    buildAdminText: buildAdminText,
+    verify: verify
+  };
+});
+  </script>
+
+  <script>
+    (function () {
+      "use strict";
+      const SSOT = window.TTC_SSOT_DATA;
+      if (!SSOT || !window.LiwaSig) return;
+
+      const LABELS = ["A", "B", "C", "D"];
+      const PART_OF = { reverse_calc: 1, parallel_task: 2, reallocation: 3, triage: 4 };
+      const I18N = {
+        ja: { ok: "正解", ng: "不正解", you: "あなたの回答", ans: "正解", none: "未回答", sec: "秒", chg: "変更", cp: "管理者用テキストをコピー", done: "コピー完了！", oa: "すべて開く", ca: "すべて閉じる" },
+        ruby: { ok: "正解", ng: "不正解", you: "あなたの回答", ans: "正解", none: "未回答", sec: "秒", chg: "変更", cp: "管理者用テキストをコピー", done: "コピー完了！", oa: "すべて開く", ca: "すべて閉じる" },
+        en: { ok: "Correct", ng: "Incorrect", you: "Your answer", ans: "Correct", none: "No answer", sec: "s", chg: "changes", cp: "Copy admin text", done: "Copied!", oa: "Open all", ca: "Close all" },
+        tl: { ok: "Tama", ng: "Mali", you: "Sagot mo", ans: "Tamang sagot", none: "Walang sagot", sec: "s", chg: "pagbabago", cp: "Kopyahin ang admin text", done: "Nakopya!", oa: "Buksan lahat", ca: "Isara lahat" }
+      };
+
+      let audioCtx = null;
+      let soundEnabled = true;
+
+      function play437Hz(durationSec = 0.065, gainPeak = 0.08) {
+        if (!soundEnabled) return;
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          if (!audioCtx) audioCtx = new AudioContextClass();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(437, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + durationSec + 0.01);
+        } catch (e) {}
+      }
+
+      function shuffled(n) {
+        const a = [];
+        for (let i = 0; i < n; i++) a.push(i);
+        for (let i = n - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+        }
+        return a;
+      }
+
+      function newSessionId() {
+        const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        const buf = new Uint32Array(6);
+        (window.crypto || window.msCrypto).getRandomValues(buf);
+        let s = "TTC-";
+        for (let i = 0; i < 6; i++) s += chars[buf[i] % chars.length];
+        return s;
+      }
+
+      const state = {
+        lang: "ja",
+        currentIndex: 0,
+        candidateName: "",
+        mode: "practice",
+        praName: "",
+        proctorId: "",
+        startedAt: 0,
+        finishedAt: 0,
+        questionEnterAt: 0,
+        finished: false,
+        langToggleCount: 0,
+        mode: "practice",
+        praName: "",
+        proctorId: "",
+        order: [],       // order[qi] = 元の選択肢indexを表示順に並べた配列（セッション中固定）
+        open: {},        // アコーディオン開閉状態
+        adminText: "",
+        adminError: "",
+        answers: []
+      };
+
+      function resetSession() {
+        state.currentIndex = 0;
+        state.finished = false;
+        state.langToggleCount = 0;
+        state.open = {};
+        state.adminText = "";
+        state.adminError = "";
+        state.order = SSOT.questions.map((q) => shuffled(q.options.length));
+        state.answers = SSOT.questions.map((q) => ({ id: q.id, category: q.category, selectedOptionId: null, changes: 0, timeSpentMs: 0 }));
+      }
+      resetSession();
+
+      const $ = (id) => document.getElementById(id);
+      const el = {
+        langBtns: document.querySelectorAll(".lang-btn"),
+        btnSound: $("btn-sound"), screenIntro: $("screen-intro"), screenQuiz: $("screen-quiz"), screenResult: $("screen-result"),
+        inputCandidate: $("input-candidate"), btnStart: $("btn-start"), btnPrev: $("btn-prev"), btnNext: $("btn-next"),
+        btnCopySig: $("btn-copy-sig"), btnRestart: $("btn-restart"), btnOpenAll: $("btn-open-all"), btnCloseAll: $("btn-close-all"),
+        uiAppTitle: $("ui-app-title"), uiIntroHeading: $("ui-intro-heading"), uiIntroLead: $("ui-intro-lead"),
+        uiRule1Title: $("ui-rule1-title"), uiRule1Desc: $("ui-rule1-desc"), uiRule2Title: $("ui-rule2-title"), uiRule2Desc: $("ui-rule2-desc"),
+        uiRule3Title: $("ui-rule3-title"), uiRule3Desc: $("ui-rule3-desc"), uiLabelName: $("ui-label-name"),
+        uiQCounter: $("ui-q-counter"), uiCatPill: $("ui-cat-pill"), uiProgressFill: $("ui-progress-fill"),
+        uiTlWindow: $("ui-tl-window"), uiTlNote: $("ui-tl-note"), uiTlBar: $("ui-tl-bar"), uiTlLegend: $("ui-tl-legend"),
+        uiScenario: $("ui-scenario"), uiOptions: $("ui-options"),
+        uiResHeading: $("ui-res-heading"), uiResScore: $("ui-res-score"), uiResJudge: $("ui-res-judge"), uiResTelemetry: $("ui-res-telemetry"),
+        uiCatBreakdown: $("ui-cat-breakdown"), uiSigOutput: $("ui-sig-output"), uiReviewHeading: $("ui-review-heading"), uiReviewList: $("ui-review-list")
+      };
+
+      function t(obj) { return (obj && (obj[state.lang] || obj.ja)) || ""; }
+      function L() { return I18N[state.lang] || I18N.ja; }
+
+      function renderStaticUI() {
+        const u = SSOT.ui;
+        el.uiAppTitle.innerHTML = t(u.app_title);
+        el.uiIntroHeading.innerHTML = t(u.app_title);
+        el.uiIntroLead.innerHTML = t(u.intro_lead);
+        el.uiRule1Title.innerHTML = t(u.rule1_title);
+        el.uiRule1Desc.innerHTML = t(u.rule1_desc);
+        el.uiRule2Title.innerHTML = t(u.rule2_title);
+        el.uiRule2Desc.innerHTML = t(u.rule2_desc);
+        el.uiRule3Title.innerHTML = t(u.rule3_title);
+        el.uiRule3Desc.innerHTML = t(u.rule3_desc);
+        el.uiLabelName.innerHTML = t(u.label_name);
+        $("ui-label-mode").innerHTML = t(u.label_mode);
+        $("ui-mode-practice").innerHTML = t(u.mode_practice);
+        $("ui-mode-production").innerHTML = t(u.mode_production);
+        $("ui-label-pra").innerHTML = t(u.label_pra);
+        $("ui-label-proctor").innerHTML = t(u.label_proctor);
+        $("link-verify").innerHTML = t(u.btn_verify);
+        el.btnStart.innerHTML = t(u.btn_start);
+        el.btnPrev.innerHTML = t(u.btn_prev);
+        el.uiResHeading.innerHTML = t(u.res_heading);
+        el.uiReviewHeading.innerHTML = t(u.review_heading);
+        el.btnOpenAll.textContent = L().oa;
+        el.btnCloseAll.textContent = L().ca;
+        el.btnCopySig.textContent = L().cp;
+      }
+
+      function renderTimeline(tl) {
+        el.uiTlWindow.textContent = tl.window;
+        el.uiTlNote.textContent = state.lang === "en" ? "Visual Time Block" : state.lang === "tl" ? "Hati ng Oras" : "時間配分イメージ";
+        el.uiTlBar.innerHTML = "";
+        el.uiTlLegend.innerHTML = "";
+        const colorMap = { work: "var(--calamansi)", fixed: "var(--mango)", alert: "var(--hibiscus)", free: "var(--cream-deep)" };
+        tl.segments.forEach((seg) => {
+          const pct = Math.max(8, Math.round((seg.min / tl.total) * 100));
+          const div = document.createElement("div");
+          div.className = "tl-seg " + seg.type;
+          div.style.width = pct + "%";
+          div.textContent = seg.label;
+          el.uiTlBar.appendChild(div);
+          const leg = document.createElement("span");
+          leg.className = "legend-item";
+          const dot = document.createElement("span");
+          dot.className = "legend-dot";
+          dot.style.background = colorMap[seg.type] || "#ccc";
+          leg.appendChild(dot);
+          leg.appendChild(document.createTextNode(seg.label));
+          el.uiTlLegend.appendChild(leg);
+        });
+      }
+
+      function renderQuestion() {
+        const idx = state.currentIndex;
+        const total = SSOT.questions.length;
+        const q = SSOT.questions[idx];
+        const rec = state.answers[idx];
+
+        el.uiQCounter.textContent = "Q" + (idx + 1) + " / " + total;
+        el.uiCatPill.dataset.cat = q.category;
+        el.uiCatPill.innerHTML = t(SSOT.meta.categories[q.category]);
+        el.uiProgressFill.style.width = Math.round(((idx + 1) / total) * 100) + "%";
+
+        renderTimeline(q.timeline);
+        el.uiScenario.innerHTML = t(q.scenario);
+
+        el.uiOptions.innerHTML = "";
+        state.order[idx].forEach((origIdx, pos) => {
+          const opt = q.options[origIdx];
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "option-btn" + (rec.selectedOptionId === opt.id ? " selected" : "");
+          btn.setAttribute("role", "radio");
+          btn.setAttribute("aria-checked", rec.selectedOptionId === opt.id ? "true" : "false");
+          btn.innerHTML = '<span class="option-key">' + LABELS[pos] + "</span><span>" + t(opt) + "</span>";
+          btn.addEventListener("click", () => {
+            play437Hz(0.06, 0.08);
+            if (rec.selectedOptionId === opt.id) return;
+            if (rec.selectedOptionId !== null) rec.changes += 1;
+            rec.selectedOptionId = opt.id;
+            renderQuestion();
+          });
+          el.uiOptions.appendChild(btn);
+        });
+
+        el.btnPrev.disabled = idx === 0;
+        el.btnNext.disabled = rec.selectedOptionId === null;
+        el.btnNext.innerHTML = idx === total - 1 ? t(SSOT.ui.btn_finish) : t(SSOT.ui.btn_next);
+      }
+
+      function recordTime() {
+        if (state.questionEnterAt > 0) {
+          state.answers[state.currentIndex].timeSpentMs += Date.now() - state.questionEnterAt;
+          state.questionEnterAt = Date.now();
+        }
+      }
+
+      // 表示順での実ラベル（A〜D）
+      function labelOf(qi, optionId) {
+        const q = SSOT.questions[qi];
+        const pos = state.order[qi].findIndex((oi) => q.options[oi].id === optionId);
+        return pos >= 0 ? LABELS[pos] : "-";
+      }
+
+      function isCorrect(qi) {
+        const q = SSOT.questions[qi];
+        const chosen = q.options.find((o) => o.id === state.answers[qi].selectedOptionId);
+        return Boolean(chosen && chosen.is_correct);
+      }
+
+      // 完了時に一度だけ呼ぶ：LiwaSig の session を組み立てて管理者用テキストを生成
+      function buildAdminText() {
+        const partScores = [0, 0, 0, 0];
+        const questions = SSOT.questions.map((q, i) => {
+          const rec = state.answers[i];
+          const ok = isCorrect(i);
+          if (ok) partScores[PART_OF[q.category] - 1] += 1;
+          return {
+            qIndex: i + 1, part: PART_OF[q.category],
+            durationSec: Math.round(rec.timeSpentMs / 100) / 10,
+            changeCount: rec.changes, audioPlayCount: 0, speeds: [], isCorrect: ok
+          };
+        });
+        const session = {
+          appId: "time-triage-check",
+          appVersion: "1.2.0",
+          sessionId: newSessionId(),
+          timestamp: LiwaSig.formatTimestamp(new Date()),
+          mode: state.mode,
+          initialSpeed: 1.00,
+          praName: state.praName ? state.praName : "-",
+          proctorId: state.proctorId ? state.proctorId : "-",
+          candidateId: state.candidateName ? state.candidateName : "-",
+          partScores: partScores,
+          totalDurationSec: Math.round((state.finishedAt - state.startedAt) / 100) / 10,
+          langToggleCount: state.langToggleCount,
+          questions: questions
+        };
+        try {
+          state.adminText = LiwaSig.buildAdminText(session);
+          state.adminError = "";
+        } catch (e) {
+          state.adminText = "";
+          state.adminError = "管理者用テキストの生成に失敗しました: " + e.message;
+        }
+        return partScores;
+      }
+
+      function renderReview() {
+        const l = L();
+        el.uiReviewList.innerHTML = "";
+        SSOT.questions.forEach((q, i) => {
+          const rec = state.answers[i];
+          const ok = isCorrect(i);
+          const correctOpt = q.options.find((o) => o.is_correct);
+          const isOpen = !!state.open[i];
+
+          const item = document.createElement("div");
+          item.className = "acc-item" + (ok ? " ok" : "") + (isOpen ? " open" : "");
+
+          const head = document.createElement("button");
+          head.type = "button";
+          head.className = "acc-head";
+          head.setAttribute("aria-expanded", isOpen ? "true" : "false");
+          head.textContent = "Q" + (i + 1) + " [" + (ok ? l.ok : l.ng) + "] " + l.you + "：" +
+            (rec.selectedOptionId ? labelOf(i, rec.selectedOptionId) : l.none) + " / " + l.ans + "：" + labelOf(i, correctOpt.id);
+          const arrow = document.createElement("span");
+          arrow.textContent = isOpen ? "▲" : "▼";
+          head.appendChild(arrow);
+          head.addEventListener("click", () => {
+            play437Hz(0.04, 0.05);
+            state.open[i] = !state.open[i];
+            renderReview();
+          });
+          item.appendChild(head);
+
+          const body = document.createElement("div");
+          body.className = "acc-body";
+          let html = '<div style="margin:8px 0 4px;"><span class="' + (ok ? "badge-ok" : "badge-ng") + '">' + (ok ? l.ok : l.ng) + "</span>" +
+            "<strong>" + t(SSOT.meta.categories[q.category]) + "</strong>" +
+            '<span style="font-size:0.78rem;color:var(--ink-muted);margin-left:8px;">(' + (rec.timeSpentMs / 1000).toFixed(1) + l.sec + " / " + l.chg + " " + rec.changes + ")</span></div>" +
+            '<div style="font-size:0.94rem;margin-bottom:6px;">' + t(q.scenario) + "</div>";
+          state.order[i].forEach((origIdx, pos) => {
+            const opt = q.options[origIdx];
+            const isChosen = opt.id === rec.selectedOptionId;
+            let cls = "acc-opt";
+            let mark = "";
+            if (opt.is_correct) { cls += " correct"; mark = " ✔ " + l.ans; }
+            else if (isChosen) { cls += " chosen-ng"; mark = " ✖ " + l.you; }
+            if (opt.is_correct && isChosen) mark += " / " + l.you;
+            html += '<div class="' + cls + '">' + LABELS[pos] + ". " + t(opt) + mark + "</div>";
+          });
+          html += '<div class="rationale-box">' + t(q.rationale) + "</div>";
+          body.innerHTML = html;
+          item.appendChild(body);
+          el.uiReviewList.appendChild(item);
+        });
+      }
+
+      function renderResults(isFirst) {
+        const totalQ = SSOT.questions.length;
+        let partScores;
+        if (isFirst) partScores = buildAdminText();
+        else {
+          partScores = [0, 0, 0, 0];
+          SSOT.questions.forEach((q, i) => { if (isCorrect(i)) partScores[PART_OF[q.category] - 1] += 1; });
+        }
+        const correctCount = partScores.reduce((a, b) => a + b, 0);
+        let totalChanges = 0;
+        state.answers.forEach((r) => { totalChanges += r.changes; });
+        const durSec = Math.max(1, Math.round((state.finishedAt - state.startedAt) / 1000));
+        const reg = LiwaSig.registry["time-triage-check"];
+
+        el.uiResScore.textContent = correctCount + " / " + totalQ + " (" + Math.round((correctCount / totalQ) * 100) + "%)";
+        el.uiResJudge.textContent = reg.judge(correctCount, totalQ);
+        el.uiResTelemetry.textContent = "所要時間: " + durSec + "秒 (平均 " + (durSec / totalQ).toFixed(1) + "秒/問) | 回答変更: " + totalChanges + "回 | 言語切替: " + state.langToggleCount + "回";
+
+        el.uiCatBreakdown.innerHTML = "";
+        Object.keys(PART_OF).forEach((k) => {
+          const max = SSOT.questions.filter((q) => q.category === k).length;
+          const div = document.createElement("div");
+          div.className = "cat-stat";
+          div.innerHTML = '<div class="cat-stat-label">' + t(SSOT.meta.categories[k]) + '</div><div class="cat-stat-val">' + partScores[PART_OF[k] - 1] + " / " + max + "</div>";
+          el.uiCatBreakdown.appendChild(div);
+        });
+
+        if (state.adminError) {
+          el.uiSigOutput.innerHTML = "";
+          const p = document.createElement("div");
+          p.className = "err-msg";
+          p.textContent = state.adminError;
+          el.uiSigOutput.appendChild(p);
+        } else {
+          el.uiSigOutput.textContent = state.adminText;
+        }
+        el.btnCopySig.disabled = !state.adminText;
+        renderReview();
+      }
+
+      function copyText(text, done) {
+        function fallback() {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { if (document.execCommand("copy")) done(); } catch (e) {}
+          document.body.removeChild(ta);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+        else fallback();
+      }
+
+      el.langBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          play437Hz(0.05, 0.06);
+          if (!state.finished) state.langToggleCount += 1; // 完了前に押された回数（署名対象）
+          el.langBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.lang = btn.dataset.lang;
+          renderStaticUI();
+          if (!el.screenQuiz.classList.contains("hidden")) renderQuestion();
+          else if (!el.screenResult.classList.contains("hidden")) renderResults(false);
+        });
+      });
+
+      el.btnSound.addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        el.btnSound.textContent = soundEnabled ? "♪ 437Hz ON" : "♪ 437Hz OFF";
+        el.btnSound.classList.toggle("muted", !soundEnabled);
+        if (soundEnabled) play437Hz(0.07, 0.08);
+      });
+
+      el.btnStart.addEventListener("click", () => {
+        play437Hz(0.08, 0.09);
+        state.candidateName = el.inputCandidate.value.trim();
+        const modeEl = document.querySelector('input[name="test-mode"]:checked');
+        state.mode = modeEl && modeEl.value === "production" ? "production" : "practice";
+        state.praName = $("input-pra").value.trim();
+        state.proctorId = $("input-proctor").value.trim();
+        state.startedAt = Date.now();
+        state.currentIndex = 0;
+        state.questionEnterAt = Date.now();
+        el.screenIntro.classList.add("hidden");
+        el.screenResult.classList.add("hidden");
+        el.screenQuiz.classList.remove("hidden");
+        renderQuestion();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+
+      el.btnPrev.addEventListener("click", () => {
+        if (state.currentIndex === 0) return;
+        play437Hz(0.05, 0.06);
+        recordTime();
+        state.currentIndex -= 1;
+        state.questionEnterAt = Date.now();
+        renderQuestion();
+      });
+
+      el.btnNext.addEventListener("click", () => {
+        if (state.answers[state.currentIndex].selectedOptionId === null) return;
+        play437Hz(0.07, 0.08);
+        recordTime();
+        if (state.currentIndex < SSOT.questions.length - 1) {
+          state.currentIndex += 1;
+          state.questionEnterAt = Date.now();
+          renderQuestion();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } else {
+          state.finishedAt = Date.now();
+          state.finished = true;
+          // 初期表示：不正解は展開、正解は折りたたみ
+          state.open = {};
+          SSOT.questions.forEach((q, i) => { state.open[i] = !isCorrect(i); });
+          el.screenQuiz.classList.add("hidden");
+          el.screenResult.classList.remove("hidden");
+          renderResults(true);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+
+      el.btnOpenAll.addEventListener("click", () => {
+        SSOT.questions.forEach((q, i) => { state.open[i] = true; });
+        renderReview();
+      });
+      el.btnCloseAll.addEventListener("click", () => {
+        SSOT.questions.forEach((q, i) => { state.open[i] = false; });
+        renderReview();
+      });
+
+      el.btnCopySig.addEventListener("click", () => {
+        play437Hz(0.08, 0.09);
+        if (!state.adminText) return;
+        copyText(state.adminText, () => {
+          el.btnCopySig.textContent = L().done;
+          setTimeout(() => { el.btnCopySig.textContent = L().cp; }, 1800);
+        });
+      });
+
+      el.btnRestart.addEventListener("click", () => {
+        play437Hz(0.06, 0.07);
+        resetSession(); // 選択肢の並びも再シャッフル
+        el.screenResult.classList.add("hidden");
+        el.screenQuiz.classList.add("hidden");
+        el.screenIntro.classList.remove("hidden");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+
+      renderStaticUI();
+    })();
+  </script>
+</body>
+</html>
