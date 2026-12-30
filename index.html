@@ -1336,5 +1336,54 @@
       renderStaticUI();
     })();
   </script>
+  <!-- ポータル用コピーボタン（3アプリ共通）：各アプリの </body> の直前に、このまま貼り付ける -->
+<script>
+(()=>{
+const day=d=>`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
+const make=(n,score,comment)=>`事前評価${n}スコア：${score}\n事前評価${n}コメント：${comment}`;
+let host,build;
+if(document.getElementById('iso')){ // ① 指示理解
+ host=document.querySelector('#s-result .acts');
+ build=()=>{
+  const c=S.pc.reduce((a,p)=>a+p.c,0),n=S.pc.reduce((a,p)=>a+p.n,0),r=c/n;
+  const mode={strict:'本番モード',practice:'練習モード',text:'文字表示モード'}[S.mode];
+  const parts=S.pc.map(p=>`${SEC[p.k].ja} ${p.c}/${p.n}`).join('、');
+  return make(1,r>=.9?5:r>=.8?4:r>=.6?3:r>=.4?2:1,`指示理解・実行力診断テスト（${day(S.date)}実施、${mode}・${S.rate}x）は${c}/${n}（${parts}）。`);
+ };
+}else if(document.getElementById('rv0')){ // ② N3会話判定
+ host=document.querySelector('#s-result .acts');
+ build=()=>{
+  const r=S.dm.reduce((a,d)=>a+d.s,0)/S.dm.reduce((a,d)=>a+d.m,0);
+  const score=S.v===0?(r>=.9?5:4):S.v===1?3:(r>=.4?2:1);
+  const parts=S.dm.map(d=>`${DOM[d.k][0]}：${LV[d.l][0]} ${d.s}/${d.m}`).join('、');
+  const extra=(S.flags.length?'安全管理の要注意あり。':'')+(S.textFallback?'聞く問題は文字表示で実施。':'');
+  return make(2,score,`介護日本語 N3相当会話能力判定（${day(S.date)}実施）は「${VT[S.v][0]}」（${parts}）。${extra}`);
+ };
+}else if(document.getElementById('ui-sig-output')){ // ③ 時間配分
+ const b0=document.getElementById('btn-copy-sig');host=b0.parentNode;
+ build=()=>{
+  const line=document.getElementById('ui-sig-output').textContent.split('\n').find(l=>l.startsWith('LIWA-DATA|'));
+  const p=line&&LiwaSig.parseDataLine(line);
+  if(!p||!p.ok)return '';
+  const d=p.data,t=d.timestamp,r=d.totalScore/d.maxScore;
+  const date=day(new Date(+t.slice(0,4),t.slice(4,6)-1,+t.slice(6,8)));
+  const def=LiwaSig.registry[d.appId];
+  const weak=def.parts.filter((x,i)=>d.partScores[i]/x.max<.6).map(x=>x.label.replace(/^[A-D]\.\s*/,''));
+  return make(3,r>=.9?5:r>=.7?4:r>=.5?3:r>=.3?2:1,`時間配分・イレギュラー対応チェック（${date}実施${d.mode==='practice'?'、練習モード':''}）は${d.totalScore}/${d.maxScore}（${def.judge(d.totalScore,d.maxScore)}、${weak.length?'課題：'+weak.join('・'):'大きな弱点なし'}）。`);
+ };
+}
+if(!host)return;
+const b=document.createElement('button');
+b.type='button';b.className='btn p btn-mango btn-sm';b.textContent='ポータル用テキストをコピー';
+host.prepend(b);
+b.onclick=async()=>{
+ const text=build();let ok=!!text;
+ if(ok)try{await navigator.clipboard.writeText(text);}
+ catch(e){const a=document.createElement('textarea');a.value=text;document.body.appendChild(a);a.select();ok=document.execCommand('copy');a.remove();}
+ b.textContent=ok?'コピーしました':'コピーできませんでした';
+ setTimeout(()=>b.textContent='ポータル用テキストをコピー',2000);
+};
+})();
+</script>
 </body>
 </html>
